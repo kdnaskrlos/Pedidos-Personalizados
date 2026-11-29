@@ -1234,7 +1234,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.9";
+const VERSION = "v3.70.10";
 /* ================= Utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -4271,7 +4271,7 @@ function atributosWhatsApp(p, plantilla = cfg().plantilla){
   }).join("\n");
   const msg = plantilla.replace(/\{cliente\}/g, (p.cliente.nombre || "").split(" ")[0]).replace(/\{negocio\}/g, c.negocio).replace(/\{codigo\}/g, p.codigo)
     .replace(/\{saldo\}/g, t.saldo < 0 ? `sobrepago de ${money(-t.saldo, p.moneda)}` : t.saldo > 0 ? money(t.saldo, p.moneda) : "ninguno, ¡ya está pagado!").replace(/\{total\}/g, money(t.total, p.moneda)).replace(/\{fecha\}/g, fmtDate(p.fechaEntrega));
-  const texto = msg.includes("{resumen}") ? msg.replace(/\{resumen\}/g, () => "\n" + resumen + "\n") : msg + "\n\n" + resumen;
+  const texto = msg.replace(/\{resumen\}/g, () => resumen);
   const chat = `https://wa.me/${p.cliente.telefono}`, url = chat + "?text=" + encodeURIComponent(texto);
   return url.length <= 1800 ? `href="${esc(url)}"` : `href="${esc(chat)}" data-wa-texto="${esc(texto).replaceAll("\r","&#13;").replaceAll("\n","&#10;")}"`;
 }
