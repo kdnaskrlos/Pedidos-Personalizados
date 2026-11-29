@@ -1,5 +1,10 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-11-28 · Candidata v3.70.10
+
+- Corrección aislada de Avisar/Recordar por WhatsApp: se elimina el anexo automático del resumen si la plantilla no contiene `{resumen}`. Se conservan las variables explícitas, los textos personalizados y el flujo de mensajes largos. Se añade regresión en la función real y se actualiza la caché a `pedidos-v188`.
+- Base `main` v3.70.9 (`4d50f692`), que ya incluye c/u y separadores. No se modifica Firebase ni el código push. El `AbortError` de FCM en escritorio continúa pendiente para una iteración posterior. Publicación pendiente de CI y aprobación.
+
 ## 2026-11-28 · Candidata v3.70.8
 
 - Se reprodujo la actualización de v3.70.6 a v3.70.7 en escritorio con Cache Storage, IndexedDB y el worker reales. Un fallo FCM simulado dejó el registro pendiente. Se añadió recuperación con el mismo ID, comprobación del worker y diagnóstico estricto por etapa.

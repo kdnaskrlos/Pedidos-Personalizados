@@ -1507,7 +1507,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await page.evaluate(async () => {
       const registro = {uid:"ana",id:crypto.randomUUID(),generacion:crypto.randomUUID(),habilitado:true,entrega:true};
       await globalThis.almacenAvisos.cambiar(() => registro);
-      await caches.open("pedidos-v186");
+      await caches.open("pedidos-v187");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1517,7 +1517,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update().then(() => {}));
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v187") && !claves.includes("pedidos-v186");
+      return claves.includes("pedidos-v188") && !claves.includes("pedidos-v187");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();

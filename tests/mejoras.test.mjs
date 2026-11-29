@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { fechasDelMes, entregasPorFecha } from "../calendario.mjs";
 import { continuarLista, iniciarLista } from "../notas.mjs";
 import { esHeif } from "../heic.mjs";
@@ -123,4 +124,28 @@ test("el PNG paginado omite el divisor si coincide con un corte de página", asy
     if (documentoOriginal === undefined) delete globalThis.document;
     else globalThis.document = documentoOriginal;
   }
+});
+
+
+test("Avisar y Recordar respetan la plantilla y solo incluyen el resumen explícito", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const inicio = html.indexOf("function atributosWhatsApp(");
+  const fin = html.indexOf("\nfunction abrirAvisoWhatsApp(",inicio);
+  assert.ok(inicio >= 0 && fin > inicio);
+  const ajustes = {negocio:"Tienda Ejemplo",plantilla:"Hola {cliente}, de {negocio}.\n¡Tu pedido está listo! ✅",plantillaRetiro:"Hola {cliente}, recuerda retirar tu pedido.\n¡Te esperamos!"};
+  const p = {cliente:{nombre:"Ana Ejemplo",telefono:"12025550142"},codigo:"P-1",moneda:"COP",fechaEntrega:"2026-11-28",items:[{prenda:"Franela",talla:"16",color:"Azul"}]};
+  const generar = runInNewContext(html.slice(inicio,fin) + "\natributosWhatsApp",{
+    cfg:() => ajustes,totales:() => ({saldo:12000,total:48000}),
+    unidadesDe:() => 1,precioUnitario:() => 4800000,importeLinea:() => 48000,
+    money:n => "COP " + n,fmtDate:s => s,esc:s => s
+  });
+  const texto = atributos => new URL(/^href="([^"]+)"$/.exec(atributos)[1]).searchParams.get("text");
+  assert.equal(texto(generar(p)),"Hola Ana, de Tienda Ejemplo.\n¡Tu pedido está listo! ✅");
+  assert.equal(texto(generar(p,ajustes.plantillaRetiro)),"Hola Ana, recuerda retirar tu pedido.\n¡Te esperamos!");
+  assert.equal(texto(generar(p,"Pedido {codigo}\nSaldo: {saldo}\nTotal: {total}\nEntrega: {fecha}")),"Pedido P-1\nSaldo: COP 12000\nTotal: COP 48000\nEntrega: 2026-11-28");
+  const resumen = "1. 1× Franela · Talla 16 · Azul · COP 48000 c/u · COP 48000";
+  assert.equal(texto(generar(p,"Detalle:\n{resumen}\nGracias.")),"Detalle:\n"+resumen+"\nGracias.");
+  const grande = {...p,items:Array.from({length:100},() => p.items[0])};
+  assert.equal(texto(generar(grande)),texto(generar(p)));
+  assert.match(generar(grande,"{resumen}"),/data-wa-texto=/);
 });
