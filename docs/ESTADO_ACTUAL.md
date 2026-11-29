@@ -2,7 +2,7 @@
 
 - Actualización del 29 de noviembre de 2026.
 - Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial `main` v3.70.10 en `b5a66a3`, publicación de Pages confirmada. [PR #18](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/18).
-- Candidata `v3.70.11` en `fix/png-cu-izquierda-v3711`: c/u a la izquierda del precio unitario en el PNG, conservando subtotal y regla de cantidad >1. Pendiente de CI y aprobación; caché PWA `pedidos-v189`.
+- Candidata `v3.70.11` en `fix/png-cu-izquierda-v3711`: c/u a la izquierda del precio unitario en el PNG, conservando subtotal y regla de cantidad >1. Separadores de talla gris medio (#9ca3af en modo claro y PNG, #6b7280 en modo oscuro), de 1 px. Pendiente de CI y aprobación; caché PWA `pedidos-v189`.
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 - Versión de la entrega anterior `v3.70.6`, desde la base `v3.70.5`.
 - Diseño y publicación aprobados por el propietario, con publicación condicionada a CI en verde. [PR #14](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/14) · [Issue #13](https://github.com/kdnaskrlos/Pedidos-Personalizados/issues/13)

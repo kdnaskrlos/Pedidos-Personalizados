@@ -147,7 +147,7 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
       // El corte al final de la fila anterior suprime el divisor al iniciar página.
       if (separador) {
         if (y > inicioPagina) {
-          ctx.fillStyle = "#000000";
+          ctx.fillStyle = "#9ca3af";
           ctx.fillRect(margen + 16,y + 4,interior - 32,1);
         }
         y += 12;

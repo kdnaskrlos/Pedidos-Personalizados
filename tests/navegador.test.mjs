@@ -1428,7 +1428,7 @@ test("issue 13: búsqueda, detalle, visor y PNG con datos ficticios", {timeout:4
         const estilo = getComputedStyle(el);
         return [estilo.borderTopColor,estilo.borderTopWidth];
       });
-      assert.deepEqual(borde,[perfil === "movil" ? "rgb(255, 255, 255)" : "rgb(0, 0, 0)","1px"]);
+      assert.deepEqual(borde,[perfil === "movil" ? "rgb(107, 114, 128)" : "rgb(156, 163, 175)","1px"]);
       if (carpeta) {
         await detalle.locator(".pdrow").first().evaluate(fila => {
           const cuerpo = fila.closest(".pdb");
@@ -1484,7 +1484,7 @@ test("issue 13: búsqueda, detalle, visor y PNG con datos ficticios", {timeout:4
           assert.equal(precioUnidad.alineado,"right");
           assert.ok(Math.abs(etiquetaUnidad.y - precioUnidad.y) <= 3,"c/u y precio en el mismo renglón");
           assert.ok(etiquetaUnidad.x <= precioUnidad.x - precioUnidad.ancho - 5,"c/u a la izquierda, sin superposición");
-          assert.deepEqual(coloresDivisor,["#000000","#000000","#000000"]);
+          assert.deepEqual(coloresDivisor,["#9ca3af","#9ca3af","#9ca3af"]);
           assert.equal(lineas.filter(l => l === "Subtotal").length,nombres.length);
           assert.ok(lineas.some(l => l.includes("Serie Taller")));
           assert.deepEqual(lineas.slice(personalizado ? -5 : -4),["Registrado por","Ana Muestra","Última edición por",
