@@ -1453,11 +1453,14 @@ test("issue 13: búsqueda, detalle, visor y PNG con datos ficticios", {timeout:4
 
       if (perfil === "escritorio") {
         for (const tipo of ["personalizado","sublimacion"]) {
-          const {lineas,divisores,coloresDivisor,datos} = await page.evaluate(async ({tipo,guardarPNG}) => {
+          const {lineas,divisores,coloresDivisor,datos,posiciones} = await page.evaluate(async ({tipo,guardarPNG}) => {
             const proto = CanvasRenderingContext2D.prototype, {fillText,fillRect} = proto;
-            const lineas = [], divisores = [], coloresDivisor = [];
+            const lineas = [], divisores = [], coloresDivisor = [], posiciones = [];
             proto.fillText = function(texto,...args) {
-              if (this.canvas.width > 300) lineas.push(texto);
+              if (this.canvas.width > 300) {
+                lineas.push(texto);
+                posiciones.push({x:args[0],y:args[1],ancho:this.measureText(texto).width,alineado:this.textAlign});
+              }
               return fillText.call(this,texto,...args);
             };
             proto.fillRect = function(x,y,w,h) {
@@ -1467,13 +1470,20 @@ test("issue 13: búsqueda, detalle, visor y PNG con datos ficticios", {timeout:4
             try {
               const [png] = await window.muestra.exportar(tipo);
               const datos = guardarPNG ? Array.from(new Uint8Array(await png.datos.arrayBuffer())) : null;
-              return {lineas,divisores,coloresDivisor,datos};
+              return {lineas,divisores,coloresDivisor,datos,posiciones};
             } finally { Object.assign(proto,{fillText,fillRect}); }
           },{tipo,guardarPNG:!!carpeta});
           const personalizado = tipo === "personalizado";
           comprobarCamposPNG(lineas.join("\n"),personalizado ? "PERSONALIZADO" : "SUBLIMACIÓN COMPLETA");
           assert.equal(lineas.includes("Prenda a cargo de"),personalizado);
           assert.equal(lineas.filter(l => l === "c/u").length,1);
+          const indiceUnidad = lineas.indexOf("c/u");
+          const etiquetaUnidad = posiciones[indiceUnidad], precioUnidad = posiciones[indiceUnidad + 1];
+          assert.match(lineas[indiceUnidad + 1],personalizado ? /19\.97/ : /48[.\s]000/);
+          assert.equal(etiquetaUnidad.alineado,"right");
+          assert.equal(precioUnidad.alineado,"right");
+          assert.ok(Math.abs(etiquetaUnidad.y - precioUnidad.y) <= 3,"c/u y precio en el mismo renglón");
+          assert.ok(etiquetaUnidad.x <= precioUnidad.x - precioUnidad.ancho - 5,"c/u a la izquierda, sin superposición");
           assert.deepEqual(coloresDivisor,["#000000","#000000","#000000"]);
           assert.equal(lineas.filter(l => l === "Subtotal").length,nombres.length);
           assert.ok(lineas.some(l => l.includes("Serie Taller")));
@@ -1507,7 +1517,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await page.evaluate(async () => {
       const registro = {uid:"ana",id:crypto.randomUUID(),generacion:crypto.randomUUID(),habilitado:true,entrega:true};
       await globalThis.almacenAvisos.cambiar(() => registro);
-      await caches.open("pedidos-v187");
+      await caches.open("pedidos-v188");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1517,7 +1527,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update().then(() => {}));
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v188") && !claves.includes("pedidos-v187");
+      return claves.includes("pedidos-v189") && !claves.includes("pedidos-v188");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
