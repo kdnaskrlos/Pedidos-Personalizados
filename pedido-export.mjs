@@ -147,7 +147,7 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
       // El corte al final de la fila anterior suprime el divisor al iniciar página.
       if (separador) {
         if (y > inicioPagina) {
-          ctx.fillStyle = "#000000";
+          ctx.fillStyle = "#9ca3af";
           ctx.fillRect(margen + 16,y + 4,interior - 32,1);
         }
         y += 12;
@@ -165,11 +165,18 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
       const altoTexto = titulo.alto + (detalle?.alto || 0);
       const importes = montos.map(([clave,valor]) => {
         const destacado = clave === "Subtotal";
-        return {destacado, rotulo:medir(clave,anchoImporte - 24,{px:14,peso:700}),
-          valor:medir(valor,anchoImporte - 24,{px:destacado ? 21 : 19,peso:700})};
+        const rotulo = medir(clave,anchoImporte - 24,{px:14,peso:700});
+        if (destacado) return {destacado,rotulo,valor:medir(valor,anchoImporte - 24,{px:21,peso:700})};
+        // El precio unitario lleva c/u a su izquierda, en el mismo renglón.
+        const limite = anchoImporte - 16 - ctx.measureText(clave).width - 6;
+        ctx.font = `700 19px ${fuente}`;
+        const px = Math.max(14,Math.min(19,Math.floor(19 * limite / Math.max(1,ctx.measureText(String(valor)).width))));
+        const importe = medir(valor,limite,{px,peso:700});
+        const anchoValor = Math.max(...importe.lineas.map(linea => ctx.measureText(linea).width));
+        return {destacado,rotulo,valor:importe,anchoValor,px};
       });
       const alto = Math.max(altoTexto + 24,tieneCantidad ? ladoCantidad + 24 : 0,
-        ...importes.map(({rotulo,valor}) => rotulo.alto + valor.alto + 32));
+        ...importes.map(({destacado,rotulo,valor}) => (destacado ? rotulo.alto + valor.alto : Math.max(rotulo.alto,valor.alto)) + 32));
       caja(margen,y,interior,alto,"#fff",12);
 
       if (tieneCantidad) {
@@ -183,13 +190,20 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
       const textoX = margen + pad + desplazamiento, textoY = y + (alto - altoTexto) / 2;
       trazar(titulo,textoX,textoY);
       if (detalle) trazar(detalle,textoX,textoY + titulo.alto,{color:suave});
-      importes.forEach(({destacado,rotulo,valor},i) => {
+      importes.forEach(({destacado,rotulo,valor,anchoValor,px},i) => {
         const x = margen + interior - pad - (importes.length - i) * (anchoImporte + separacion) + separacion;
+        const derecha = x + anchoImporte - 12;
+        if (!destacado) {
+          const top = y + (alto - Math.max(rotulo.alto,valor.alto)) / 2;
+          trazar(rotulo,derecha - anchoValor - 6,top + (px - 14) / 2,{color:suave,alineado:"right"});
+          trazar(valor,derecha,top,{alineado:"right"});
+          return;
+        }
         const altoImporte = rotulo.alto + valor.alto + 16;
         const top = y + (alto - altoImporte) / 2;
-        if (destacado) caja(x,top,anchoImporte,altoImporte,"#e7eff8",10);
-        trazar(rotulo,x + anchoImporte - 12,top + 8,{color:suave,alineado:"right"});
-        trazar(valor,x + anchoImporte - 12,top + 8 + rotulo.alto,{alineado:"right"});
+        caja(x,top,anchoImporte,altoImporte,"#e7eff8",10);
+        trazar(rotulo,derecha,top + 8,{color:suave,alineado:"right"});
+        trazar(valor,derecha,top + 8 + rotulo.alto,{alineado:"right"});
       });
       y += alto + 8;
       marcarCorte(y);

@@ -1,5 +1,10 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-11-29 · Candidata v3.70.11
+
+- PNG: coloca «c/u» a la izquierda del precio unitario en el mismo renglón, ajustando el tamaño del importe al espacio disponible. Conserva el subtotal y la ocultación para una unidad. Separadores de talla de 1 px en gris (#9ca3af en modo claro y PNG, #6b7280 en modo oscuro). Regresión de posición, color y caché `pedidos-v189`. Base publicada v3.70.10 (`b5a66a3`).
+- El propietario confirma escritorio push operativo y desactivación espontánea del interruptor móvil, sin desencadenante identificado. Investigación pausada; no se cambia Firebase ni el sistema push. Publicación pendiente de CI y aprobación.
+
 ## 2026-11-28 · Candidata v3.70.10
 
 - Corrección aislada de Avisar/Recordar por WhatsApp: se elimina el anexo automático del resumen si la plantilla no contiene `{resumen}`. Se conservan las variables explícitas, los textos personalizados y el flujo de mensajes largos. Se añade regresión en la función real y se actualiza la caché a `pedidos-v188`.
