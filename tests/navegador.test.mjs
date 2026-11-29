@@ -1479,7 +1479,7 @@ test("issue 13: búsqueda, detalle, visor y PNG con datos ficticios", {timeout:4
           assert.equal(lineas.filter(l => l === "c/u").length,1);
           const indiceUnidad = lineas.indexOf("c/u");
           const etiquetaUnidad = posiciones[indiceUnidad], precioUnidad = posiciones[indiceUnidad + 1];
-          assert.match(lineas[indiceUnidad + 1],personalizado ? /19\.97/ : /48[.\s]000/);
+          assert.match(lineas[indiceUnidad + 1],personalizado ? /48[.\s]000/ : /19\.97/);
           assert.equal(etiquetaUnidad.alineado,"right");
           assert.equal(precioUnidad.alineado,"right");
           assert.ok(Math.abs(etiquetaUnidad.y - precioUnidad.y) <= 3,"c/u y precio en el mismo renglón");
