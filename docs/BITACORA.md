@@ -1,6 +1,11 @@
 # Bitácora de Pedidos Personalizados
 
-## 2026-12-02 · Candidata v3.70.16
+## 2026-12-02 · Candidata v3.70.17
+
+- Reproducidos los huecos en listados y calendario durante la animación al volver a miniaturas expulsadas. Se conserva un grupo limitado de nodos ya cargados y se amplía la capacidad de datos de miniaturas a partir de mediciones con 100 y 500 pedidos.
+- La edición o retirada de una referencia invalida esa referencia, y el cambio de sesión o permisos descarta la caché completa. El diálogo de cambios del equipo conserva su DOM cuando el contenido es idéntico. Caché PWA `pedidos-v196`. [Auditoría](miniaturas-v3.70.17.md)
+
+## 2026-12-02 · v3.70.16 publicada
 
 - Reutiliza miniaturas disponibles antes de terminar el render y conserva la carga diferida de referencias nuevas. Los originales y las miniaturas tienen presupuestos independientes dentro de los mismos 8 MiB totales. Caché PWA `pedidos-v195`. [Causa y pruebas](miniaturas-v3.70.16.md)
 

@@ -229,14 +229,14 @@ test("los snapshots incrementales conservan el primer estado válido y alinean t
   assert.deepEqual(alineaciones,["P-0001,P-0002","P-0001,P-0120"]);
   notificar([editado],[{type:"removed",doc:a}]);
   assert.deepEqual(Object.keys(S.pedidos),["b"]);
-  let limpiadas = 0, cerradas = 0;
-  contexto.fotoCache = {limpiar:() => limpiadas++};
+  let invalidadas = [], cerradas = 0;
+  contexto.invalidarReferencias = ids => { invalidadas = [...ids]; };
   contexto.NAV.stack.push({dataset:{pedidoReferencias:"revocado"},close:() => cerradas++});
   S.pedidos = {revocado:{imagenes:["foto"]}};
   runInNewContext(codigo + "\nstartData(true);",contexto);
   notificar([a],[],{fromCache:true});
   assert.deepEqual(Object.keys(S.pedidos),["a"]);
-  assert.equal(limpiadas,1);
+  assert.deepEqual(invalidadas,["foto"]);
   assert.equal(cerradas,1);
 });
 
@@ -457,4 +457,23 @@ test("reconstruir una vista durante una lectura de foto reutiliza su resultado",
   assert.equal(fotos.enMemoria("referencia_m"),"resultado");
   assert.equal(await fotos.obtener("referencia_m"),"resultado");
   assert.equal(lecturas,1);
+});
+
+test("invalidar una referencia descarta su lectura pendiente y conserva las demás", async () => {
+  const {crearCacheFotos} = await import("../fotos-cache.mjs");
+  const completar = [];
+  const fotos = crearCacheFotos(id => id === "estable_m" ? "estable" : new Promise(r => completar.push(r)));
+  await fotos.obtener("estable_m");
+  const anterior = assert.rejects(fotos.obtener("editada_m"),{name:"AbortError"});
+  await Promise.resolve();
+  fotos.invalidar("editada_m");
+  const nueva = fotos.obtener("editada_m");
+  await Promise.resolve();
+  completar[0]("anterior");
+  await new Promise(resolve => setImmediate(resolve));
+  completar[1]("nueva");
+  await anterior;
+  assert.equal(await nueva,"nueva");
+  assert.equal(fotos.enMemoria("editada_m"),"nueva");
+  assert.equal(fotos.enMemoria("estable_m"),"estable");
 });

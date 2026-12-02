@@ -8,6 +8,7 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
   const pendientes = new Map(), cola = [];
   const maxMiniaturas = Math.max(1,concurrencia - 2);
   let activas = 0, generacion = 0;
+  const vigente = tarea => tarea.generacion === generacion && pendientes.get(tarea.clave) === tarea;
 
   function guardar(clave,valor) {
     // Conservador para strings UTF-16. No incluye memoria de decodificación.
@@ -44,17 +45,17 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
       // referencia aunque las miniaturas visibles ya se estén cargando.
       if (tarea.prioridad >= 2 && activas >= maxMiniaturas) return;
       cola.shift();
-      if (tarea.generacion !== generacion || !tarea.senales.some(s => !s?.aborted)) {
-        if (pendientes.get(tarea.clave) === tarea) pendientes.delete(tarea.clave);
+      if (!vigente(tarea) || !tarea.senales.some(s => !s?.aborted)) {
+        if (vigente(tarea)) pendientes.delete(tarea.clave);
         tarea.reject(cancelado());
         continue;
       }
       activas++;
       Promise.resolve().then(() => {
-        if (generacion !== tarea.generacion || !tarea.senales.some(s => !s?.aborted)) throw cancelado();
+        if (!vigente(tarea) || !tarea.senales.some(s => !s?.aborted)) throw cancelado();
         return leer(tarea.clave);
       }).then(valor => {
-        if (generacion !== tarea.generacion) throw cancelado();
+        if (!vigente(tarea)) throw cancelado();
         // Una lectura ya enviada sigue siendo útil si la vista se reconstruyó.
         guardar(tarea.clave,valor);
         tarea.resolve(valor);
@@ -86,6 +87,21 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
     return tarea.promesa;
   }
 
+  function invalidar(clave) {
+    const g = grupo(clave), valor = g.cache.get(clave);
+    if (valor) {
+      g.bytes -= valor.peso;
+      g.cache.delete(clave);
+    }
+    const tarea = pendientes.get(clave);
+    if (tarea) {
+      pendientes.delete(clave);
+      const posicion = cola.indexOf(tarea);
+      if (posicion !== -1) cola.splice(posicion,1);
+      tarea.reject(cancelado());
+    }
+  }
+
   function limpiar() {
     generacion++;
     for (const g of [originales,minis]) {
@@ -95,5 +111,5 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
     pendientes.clear();
     for (const tarea of cola.splice(0)) tarea.reject(cancelado());
   }
-  return {obtener,enMemoria,limpiar};
+  return {obtener,enMemoria,invalidar,limpiar};
 }
