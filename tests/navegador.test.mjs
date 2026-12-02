@@ -58,6 +58,7 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "",re
       let data;
       if (path === "/" || path === "/index.html") {
         res.setHeader("Content-Type",mime.html);
+        res.setHeader("Cache-Control","no-store");
         data = revisionInicial ? htmlAnterior : html;
       } else if (path === "/actualizar") {
         res.setHeader("Content-Type",mime.html);
@@ -580,7 +581,7 @@ test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador 
   try {
     const chromiumLocal = "/usr/bin/chromium";
     const executablePath = process.env.CHROMIUM_PATH || (existsSync(chromiumLocal) ? chromiumLocal : chromium.executablePath());
-    navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
+    navegador = await chromium.launch({executablePath,args:["--no-sandbox","--disable-back-forward-cache"]});
     const desktop = await navegador.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
     const mobile = await navegador.newContext({...devices["Pixel 7"],reducedMotion:"reduce"});
     const paginas = [await desktop.newPage(),await mobile.newPage()];
@@ -677,30 +678,34 @@ test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador 
       assert.ok(await tab.evaluate(async () => (await caches.keys()).includes("pedidos-v197")));
       await tab.goto("about:blank");
     }
-    publicarWorker();
-    for (const [tab,contexto] of [[page,desktop],[cel,mobile]]) {
+    const instalaciones = [[page,desktop],[cel,mobile]];
+    for (const [tab,contexto] of instalaciones) {
       await contexto.setOffline(false);
       await tab.goto(url + "/actualizar");
-      await tab.evaluate(async () => {
-        const reg = await navigator.serviceWorker.getRegistration();
-        await reg.update();
-      });
+      await tab.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+    }
+    publicarWorker();
+    for (const [tab,contexto] of instalaciones) {
+      await tab.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update().then(() => null));
       await tab.waitForFunction(async () => {
         const claves = await caches.keys();
-        return claves.includes("pedidos-v198") && !claves.includes("pedidos-v197");
+        const registro = await navigator.serviceWorker.getRegistration();
+        return claves.includes("pedidos-v198") && !claves.includes("pedidos-v197") &&
+          !!navigator.serviceWorker.controller && registro.active?.state === "activated";
       });
+      const html = await tab.evaluate(async () => (await (await caches.open("pedidos-v198")).match("/index.html")).text());
+      assert.match(html,/const VERSION = "v3\.70\.12"/);
       await contexto.setOffline(true);
-      await tab.goto(url);
+      await tab.goto(url + "/?restauracion=198");
       await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.12");
     }
     await cel.locator('[data-act="nuevo"]:visible').first().click();
     await cel.locator("#dok").click();
     await visible(cel.locator('#imgs img[src^="data:image/"]').first());
     assert.equal(await cel.locator("#in-nota").inputValue(),"Nota Borrador de v3.70.18");
-    await cel.evaluate(() => {
-      for (const clave of Object.keys(localStorage)) if (clave.startsWith("cs-borrador-")) localStorage.removeItem(clave);
-    });
-    await cel.reload();
+    await cel.locator("[data-cerrar]:visible").first().click();
+    await cel.locator("#okc").click();
+    await oculto(cel.locator("#save"));
     for (const tab of paginas) {
       const enlace = tab.locator('[data-act="cola"]');
       await visible(enlace);
