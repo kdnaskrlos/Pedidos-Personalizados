@@ -1553,7 +1553,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       await historial.anotar("suspension",{etapa:"sesion",uid:"secreto-ensayo"});
       window.conexionAvisos.close();
       if (!(await globalThis.almacenAvisos.leer()).habilitado) throw new Error("Se perdió la intención al reabrir IndexedDB.");
-      await caches.open("pedidos-v191");
+      await caches.open("pedidos-v192");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1567,7 +1567,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v192") && !claves.includes("pedidos-v191");
+      return claves.includes("pedidos-v193") && !claves.includes("pedidos-v192");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1594,7 +1594,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await visible(page.getByText("Historial copiado.",{exact:true}));
     const copia = await page.evaluate(() => window.textoCopiado);
     assert.match(copia,/v3\.70\.12 · suspension/);
-    assert.match(copia,/v3\.70\.14 · worker-actualizado/);
+    assert.match(copia,/v3\.70\.15 · worker-actualizado/);
     assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();
@@ -1696,6 +1696,32 @@ test("escritorio: recupera una vinculación v3.70.6 con el mismo ID tras el rech
     await navegador?.close();
     server.close();
   }
+});
+
+test("Ajustes copia solo tiempos y estado local en el diagnóstico de arranque", {timeout:30000}, async () => {
+  const {server,url} = await appDePrueba(`
+    Object.assign(S,{
+      uid:"uid-reservado",online:false,view:"ajustes",
+      me:{activo:true,rol:"admin",usuario:"usuario-reservado",nombre:"Nombre reservado"}
+    });
+    Object.defineProperty(navigator,"clipboard",{value:{writeText:async texto => { window.diagnosticoCopiado = texto; }}});
+    marcarArranque("Módulos listos");
+    render();
+  `);
+  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+  let navegador;
+  try {
+    navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
+    const page = await navegador.newPage({...devices["Pixel 7"],reducedMotion:"reduce"});
+    await page.route(/^https?:/,ruta => new URL(ruta.request().url()).hostname === "127.0.0.1" ? ruta.continue() : ruta.abort());
+    await page.goto(url);
+    await page.getByRole("button",{name:"Diagnóstico de arranque",exact:true}).click();
+    const informe = page.getByRole("textbox",{name:"Tiempos de arranque"});
+    const texto = await informe.inputValue();
+    assert.match(texto,/^Pedidos v3\.70\.15\nSin conexión al consultar\nMódulos listos · \d+ ms\nControles preparados · \d+ ms$/);
+    await page.getByRole("button",{name:"Copiar diagnóstico"}).click();
+    assert.equal(await page.evaluate(() => diagnosticoCopiado),texto);
+  } finally { await navegador?.close(); server.close(); }
 });
 
 test("el visor abre con miniatura y cancela referencias alejadas al navegar o cerrar", {timeout:30000}, async () => {

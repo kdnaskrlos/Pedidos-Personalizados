@@ -195,7 +195,7 @@ test("los snapshots incrementales conservan el primer estado válido y alinean t
   let renderizados = 0;
   const ruta = (_,nombre) => nombre;
   const contexto = {
-    S,TIPOS:{personalizado:{},sublimacion:{}},BORRAR:{},NAV:{stack:[]},
+    S,TIPOS:{personalizado:{},sublimacion:{}},BORRAR:{},NAV:{stack:[]},marcarArranque(){},
     perm:() => ({admin:true}),doc:ruta,collection:ruta,
     onSnapshot:(ref,...args) => { listeners.set(ref,typeof args[0] === "function" ? args[0] : args[1]); return () => {}; },
     render:() => renderizados++,alinearContadores:async pedidos => {
@@ -229,6 +229,93 @@ test("los snapshots incrementales conservan el primer estado válido y alinean t
   assert.deepEqual(alineaciones,["P-0001,P-0002","P-0001,P-0120"]);
   notificar([editado],[{type:"removed",doc:a}]);
   assert.deepEqual(Object.keys(S.pedidos),["b"]);
+  let limpiadas = 0, cerradas = 0;
+  contexto.fotoCache = {limpiar:() => limpiadas++};
+  contexto.NAV.stack.push({dataset:{pedidoReferencias:"revocado"},close:() => cerradas++});
+  S.pedidos = {revocado:{imagenes:["foto"]}};
+  runInNewContext(codigo + "\nstartData(true);",contexto);
+  notificar([a],[],{fromCache:true});
+  assert.deepEqual(Object.keys(S.pedidos),["a"]);
+  assert.equal(limpiadas,1);
+  assert.equal(cerradas,1);
+});
+
+test("prepara la copia en tiempo ocioso y la valida contra la sesión y el valor vigente", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const fuente = html.slice(html.indexOf('const ARR = "cs-arranque";'),html.indexOf("function borrarArranque()"));
+  const registro = uid => JSON.stringify({uid,me:{activo:true},sistema:{iniciado:true},pedidos:{p:{nota:"x".repeat(17000)}}});
+  const tareas = new Map(), documento = {hidden:false};
+  let parseos = 0, texto = registro("ana"), id = 0;
+  const preparar = runInNewContext(fuente + "\nprepararCopiaArranque",{
+    document:documento,localStorage:{getItem:()=>texto},marcarArranque(){},
+    JSON:{parse:valor => { parseos++; return JSON.parse(valor); }},
+    window:{requestIdleCallback:f=>{ tareas.set(++id,f); return id; },cancelIdleCallback:id=>tareas.delete(id)}
+  });
+  let tomar = preparar();
+  tareas.get(id)({timeRemaining:()=>25});
+  assert.equal(tomar("ana").uid,"ana");
+  assert.equal(parseos,1);
+  tomar = preparar();
+  tareas.get(id)({timeRemaining:()=>25});
+  texto = registro("leo");
+  assert.equal(tomar("ana"),null);
+  assert.equal(parseos,3);
+  tomar = preparar();
+  tareas.get(id)({timeRemaining:()=>5});
+  assert.equal(tomar("leo").uid,"leo");
+  assert.equal(parseos,4);
+  assert.equal(preparar()(null),null);
+  assert.equal(tareas.size,0);
+  texto = "copia rota";
+  assert.equal(preparar()("leo"),null);
+});
+
+test("da un fotograma al arranque con copia y cancela el trabajo de otra sesión", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const fuente = html.slice(html.indexOf("function arrancarDatosConCopia"),html.indexOf("// Si hay una versión nueva"));
+  const S = {uid:"ana",gen:1,me:{activo:true},auth:{currentUser:{uid:"ana"}}}, frames = new Map(), plazos = new Map(), eventos = [];
+  let id = 0;
+  const inicio = runInNewContext(fuente + "\narrancarDatosConCopia",{
+    S,setTimeout:f=>{ plazos.set(++id,f); return id; },clearTimeout:i=>plazos.delete(i),
+    requestAnimationFrame:f=>{ frames.set(++id,f); return id; },cancelAnimationFrame:i=>frames.delete(i),
+    startData:keep=>{ eventos.push(keep); S.gen++; },actualizarPendientes:()=>eventos.push("cola")
+  });
+  const correr = cola => { const [i,f] = [...cola][0]; cola.delete(i); f(); };
+  inicio("ana");
+  correr(frames);
+  assert.equal(eventos.length,0);
+  correr(frames);
+  assert.deepEqual(eventos,[true,"cola"]);
+  assert.equal(plazos.size,0);
+  inicio("ana");
+  S.gen++;
+  correr(plazos);
+  assert.equal(eventos.length,2);
+  assert.equal(frames.size,0);
+  inicio("ana");
+  correr(plazos);
+  assert.deepEqual(eventos,[true,"cola",true,"cola"]);
+  assert.equal(frames.size,0);
+});
+
+test("las alertas calculan una sola vez cada fecha con los mismos límites", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const fuente = html.slice(html.indexOf("let alertasFuente"),html.indexOf("let renderQ"));
+  const hoy = Date.parse("2026-12-02T00:00:00Z");
+  const S = {pedidos:[
+    {fechaEntrega:"2026-12-01"},{fechaEntrega:"2026-12-05"},{fechaEntrega:"2026-12-05"},
+    {fechaEntrega:"2026-12-06"},{estado:"listo",avisado:true,avisadoEn:"2026-11-25",posponerHasta:"2026-12-05"},
+    {estado:"listo",avisado:true,avisadoEn:"2026-11-25"}
+  ]};
+  const parseadas = [], config = {dias:3,diasRetiro:3};
+  const alertas = runInNewContext(fuente + "\nalertas",{
+    S,cfg:()=>config,pedidosList:()=>S.pedidos,Date:{now:()=>hoy,parse:Date.parse},
+    today0:()=>new Date(hoy),parseYmd:fecha=>{ parseadas.push(fecha); return Date.parse(fecha); }
+  });
+  const vista = alertas();
+  assert.deepEqual([vista.pend.length,vista.vencidos.length,vista.proximos.length,vista.sinRetirar,vista.retiro.length],[4,1,2,2,1]);
+  assert.deepEqual(parseadas,["2026-12-01","2026-12-05","2026-12-06"]);
+  assert.equal(alertas(),vista);
 });
 
 test("una miniatura en espera deja capacidad para abrir el original", async () => {
