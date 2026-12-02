@@ -1553,7 +1553,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       await historial.anotar("suspension",{etapa:"sesion",uid:"secreto-ensayo"});
       window.conexionAvisos.close();
       if (!(await globalThis.almacenAvisos.leer()).habilitado) throw new Error("Se perdió la intención al reabrir IndexedDB.");
-      await caches.open("pedidos-v190");
+      await caches.open("pedidos-v191");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1567,7 +1567,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v191") && !claves.includes("pedidos-v190");
+      return claves.includes("pedidos-v192") && !claves.includes("pedidos-v191");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1594,7 +1594,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await visible(page.getByText("Historial copiado.",{exact:true}));
     const copia = await page.evaluate(() => window.textoCopiado);
     assert.match(copia,/v3\.70\.12 · suspension/);
-    assert.match(copia,/v3\.70\.13 · worker-actualizado/);
+    assert.match(copia,/v3\.70\.14 · worker-actualizado/);
     assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();
@@ -1713,6 +1713,37 @@ test("el visor abre con miniatura y cancela referencias alejadas al navegar o ce
         return foto(1600);
       }}]);
     };
+    window.compresionPrueba = async () => {
+      const lienzo = document.createElement("canvas");
+      lienzo.width = 1800; lienzo.height = 1400;
+      const ctx = lienzo.getContext("2d"), pix = ctx.createImageData(lienzo.width,lienzo.height);
+      let semilla = 17;
+      for (let i = 0; i < pix.data.length; i += 4) {
+        semilla = (Math.imul(1664525,semilla) + 1013904223) >>> 0;
+        pix.data[i] = semilla >>> 24; pix.data[i+1] = semilla >>> 16 & 255;
+        pix.data[i+2] = semilla >>> 8 & 255; pix.data[i+3] = 255;
+      }
+      ctx.putImageData(pix,0,0);
+      const entrada = await new Promise(resolve => lienzo.toBlob(resolve,"image/png"));
+      const anteriorWebp = webp;
+      try {
+        const resultados = [];
+        for (const formato of [true,false]) {
+          if (formato && !admiteWebp()) continue;
+          webp = formato;
+          const anterior = await dibujar(lienzo,1600,formato ? .8 : .82);
+          const {data,mini} = await toDataURL(entrada);
+          const dimensiones = await Promise.all([data,mini].map(src => new Promise((resolve,reject) => {
+            const img = new Image();
+            img.onload = () => resolve([img.naturalWidth,img.naturalHeight]);
+            img.onerror = reject; img.src = src;
+          })));
+          resultados.push({formato,anterior:anterior.length,peso:data.length,mini:mini.length,dimensiones,
+            mime:data.split(";")[0],mimeMini:mini.split(";")[0]});
+        }
+        return resultados;
+      } finally { webp = anteriorWebp; }
+    };
     window.dimensionesCodificadas = async () => {
       const lienzo = document.createElement("canvas");
       lienzo.width = 3200; lienzo.height = 800;
@@ -1733,7 +1764,17 @@ test("el visor abre con miniatura y cancela referencias alejadas al navegar o ce
     await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
     await page.goto(url);
     await page.waitForFunction(() => !!window.abrirVisorPrueba);
-    assert.deepEqual(await page.evaluate(() => window.dimensionesCodificadas()),[[1600,400],[240,60]]);
+    assert.deepEqual(await page.evaluate(() => window.dimensionesCodificadas()),[[1200,300],[240,60]]);
+    const compresiones = await page.evaluate(() => window.compresionPrueba());
+    assert.ok(compresiones.some(c => !c.formato),"Debe probarse JPEG de compatibilidad");
+    for (const c of compresiones) {
+      assert.equal(c.mime,c.formato ? "data:image/webp" : "data:image/jpeg");
+      assert.equal(c.mimeMini,c.mime);
+      assert.ok(c.peso <= 200_000 && c.peso < c.anterior,JSON.stringify(c));
+      assert.ok(Math.max(...c.dimensiones[0]) <= 1200);
+      assert.equal(Math.max(...c.dimensiones[1]),240);
+      assert.ok(c.mini < c.peso);
+    }
     await page.evaluate(() => window.abrirVisorPrueba());
     const visor = page.getByRole("dialog",{name:"Referencias"});
     await visible(visor);

@@ -1269,7 +1269,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.13";
+const VERSION = "v3.70.14";
 /* ================= Utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -3559,15 +3559,19 @@ async function dibujar(img, max, q){
 }
 async function toDataURL(file){
   const img = esHeif(file) ? await cargarHeif(file) : await loadImage(file);
-  let max = 1600, q = admiteWebp() ? .8 : .82, data = "";
+  // Referencia de consulta, no archivo maestro de impresión. 150 kB binarios
+  // equivalen a unos 200 kB en Base64 (más la cabecera data URL).
+  let max = 1200, q = admiteWebp() ? .72 : .75, data = "";
   for (let k = 0; k < 7; k++) {
     data = await dibujar(img, max, q);
-    if (data.length < 380000) break; // ~280 KB
+    if (data.startsWith("data:image/") && data.length <= 200_000) break;
     max = Math.round(max * .85); q = Math.max(.6, q - .05);
   }
+  // Conserva el límite de seguridad existente; 150 kB es un objetivo,
+  // no un motivo para rechazar una referencia válida excepcional.
   if (!data.startsWith("data:image/") || data.length > 600_000)
     throw new Error("La foto excede el tamaño permitido");
-  return {data, mini:await dibujar(img, 240, .7)};
+  return {data, mini:await dibujar(img, 240, .6)};
 }
 async function prepararFoto(file, im, form){
   const foto = {id:crypto.randomUUID(), ...await toDataURL(file)};
