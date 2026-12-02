@@ -1797,8 +1797,11 @@ function startData(keep){
         });
       } else {
         for (const {type,doc:d} of s.docChanges()) {
+          const antes = parte[d.id], despues = type === "removed" ? null : {...d.data(), _id:d.id};
+          if (key === "todo" && (antes?.codigo !== despues?.codigo || antes?.tipo !== despues?.tipo || antes?.demo !== despues?.demo))
+            revisarPisos = true;
           if (type === "removed") delete parte[d.id];
-          else parte[d.id] = {...d.data(), _id:d.id};
+          else parte[d.id] = despues;
           cambiados.push(d.id);
         }
       }
@@ -1807,7 +1810,7 @@ function startData(keep){
       if (!S.cache) S.reintento = false;
       merge(cambiados,estadoCambio);
       if (key === "todo") {
-        revisarPisos ||= cambiados.length > 0;
+        if (estadoCambio && !S.cache) S.pisosAlineados = null;
         if (!S.cache && !s.metadata.hasPendingWrites && (revisarPisos || !S.pisosAlineados)) {
           revisarPisos = false;
           alinearContadores(Object.values(parte)).catch(e => {

@@ -216,6 +216,10 @@ test("los snapshots incrementales conservan el primer estado válido y alinean t
   notificar([a,b]);
   assert.equal(S.pedidos,previo);
   assert.equal(renderizados,limpio);
+  const nota = {id:"b",data:() => ({codigo:"P-0002",nota:"Editada"})};
+  notificar([a,nota],[{type:"modified",doc:nota}]);
+  assert.equal(S.pedidos.b.nota,"Editada");
+  assert.deepEqual(alineaciones,["P-0001,P-0002"]);
   const editado = documento("b","P-0120");
   notificar([a,editado],[{type:"modified",doc:editado}],{hasPendingWrites:true});
   assert.equal(S.pedidos.a,previo.a);
