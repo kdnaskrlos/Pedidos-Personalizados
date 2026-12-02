@@ -16,7 +16,8 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <script>
-if (navigator.onLine && !navigator.serviceWorker?.controller && matchMedia("(pointer: coarse)").matches) {
+if (navigator.onLine && matchMedia("(pointer: coarse)").matches &&
+    !performance.getEntriesByType("navigation")[0]?.workerStart && !navigator.serviceWorker?.controller) {
   Promise.all([
     import("./config.js"),
     import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
@@ -1287,7 +1288,14 @@ const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.c
 
 const VERSION = "v3.70.15";
 const tiemposArranque = {};
-function marcarArranque(etapa){ tiemposArranque[etapa] ??= Math.round(performance.now()); }
+const duracionesArranque = {};
+function marcarArranque(etapa,ms){ tiemposArranque[etapa] ??= ms ?? performance.now(); }
+function medirArranque(etapa,operacion){
+  if (Object.hasOwn(duracionesArranque,etapa)) return operacion();
+  const inicio = performance.now();
+  try { return operacion(); }
+  finally { duracionesArranque[etapa] = performance.now() - inicio; }
+}
 /* ================= Utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1573,17 +1581,15 @@ function boot(){
   marcarArranque("Módulos listos");
   if (!firebaseConfig?.apiKey || firebaseConfig.apiKey.startsWith("PEGA")) return gateMsg("lock", "Falta conectar Firebase", "Abre el archivo config.js del repositorio y pega los datos de tu proyecto de Firebase. Los pasos están en GUIA.md.");
   S.app = initializeApp(firebaseConfig);
-  const inicio = performance.getEntriesByName("pedidos-inicio-auth","mark")[0]?.startTime ?? performance.now();
-  tiemposArranque["Inicio de restauración Auth"] = Math.round(inicio);
+  marcarArranque("Inicio de restauración Auth",performance.getEntriesByName("pedidos-inicio-auth","mark")[0]?.startTime);
   S.auth = getAuth(S.app);
   try { S.db = initializeFirestore(S.app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})}); }
   catch(e) { S.db = getFirestore(S.app); }
-  marcarArranque("Configuración local de Firestore iniciada");
+  marcarArranque("Configuración local de Firestore lista");
   onSnapshot(doc(S.db, "sistema/estado"), s => { S.sistema = s.exists() ? s.data() : null; route(); }, e => { console.warn(e); if (S.me) return; gateMsg("alert", "No se pudo conectar", "Revisa tu conexión a internet. Si eres el administrador, verifica que publicaste las reglas de Firestore (GUIA.md, paso 4)."); });
-  const tomarCopia = prepararCopiaArranque();
   onAuthStateChanged(S.auth, u => {
     marcarArranque("Primera respuesta de Auth");
-    const uid = u?.uid || null, cop = tomarCopia(uid);
+    const uid = u?.uid || null, cop = leerArranque(uid);
     stopSubs();
     S.authReady = true; S.uid = uid; S.me = null;
     pushPedidos.cambiarSesion(uid,cop?.uid === uid && cop.me.rol === "admin");
@@ -1807,6 +1813,7 @@ function startData(keep){
   };
   S.remerge = merge;
   const sub = (key, q) => {
+    marcarArranque("Escucha de pedidos iniciada");
     nSubs++;
     let verificada = false, revisarPisos = true;
     add(onSnapshot(q, { includeMetadataChanges: true }, s => {
@@ -1961,30 +1968,14 @@ function alertas(){
 let renderQ = false;
 // Copia local para abrir la app al instante; se actualiza sola mientras se usa
 const ARR = "cs-arranque";
-function leerArranque(texto){
-  try { const c = JSON.parse(texto || "null"); return c?.uid && c.me && c.sistema ? c : null; }
-  catch { return null; }
-}
-function prepararCopiaArranque(){
-  let texto, copia;
-  const tarea = window.requestIdleCallback?.(plazo => {
-    if (plazo.timeRemaining() < 12 || document.hidden) return;
-    try {
-      const guardado = localStorage.getItem(ARR);
-      if (guardado?.length >= 16000) { texto = guardado; copia = leerArranque(texto); }
-    } catch {}
-  });
-  return uid => {
-    if (tarea !== undefined) window.cancelIdleCallback(tarea);
-    try {
-      if (!uid) return null;
-      const guardado = localStorage.getItem(ARR);
-      const actual = guardado === texto ? copia : leerArranque(guardado);
-      marcarArranque("Copia local revisada");
-      return actual?.uid === uid ? actual : null;
-    } catch { return null; }
-    finally { texto = copia = undefined; }
-  };
+function leerArranque(uid){
+  if (!uid) return null;
+  try {
+    const texto = medirArranque("Lectura de copia local",() => localStorage.getItem(ARR));
+    if (!texto) return null;
+    const copia = medirArranque("Deserialización de copia local",() => JSON.parse(texto));
+    return copia?.uid === uid && copia.me && copia.sistema ? copia : null;
+  } catch { return null; }
 }
 function borrarArranque(){ arrGuardado = arrPendiente = null; try { localStorage.removeItem(ARR); } catch(e) {} }
 let arrT = 0;
@@ -2059,6 +2050,7 @@ function doRender(){
   if (S.view !== "equipo") S.uOpen = null;
   if (S.view !== "ajustes") S.lopen = null; // al salir de Ajustes, las opciones vuelven a verse contraídas // al salir de Equipo, los usuarios vuelven a verse compactos
   if (!S.me || !S.me.activo) return;
+  marcarArranque("Inicio del primer render");
   const pr = perm(), a = alertas(), c = cfg();
   const nAv = a.vencidos.length + a.proximos.length + a.avisar.length + a.retiro.length;
   const focusId = document.activeElement && document.activeElement.id;
@@ -3014,12 +3006,24 @@ function bindMain(){
   }
   loadFotos(app);
 }
+function textoDiagnosticoArranque(){
+  const t = tiemposArranque, escucha = t["Escucha de pedidos iniciada"];
+  const duraciones = [
+    ["Antes de Auth",0,t["Inicio de restauración Auth"]],
+    ["Restauración de sesión",t["Inicio de restauración Auth"],t["Primera respuesta de Auth"]],
+    ["Primer render",t["Inicio del primer render"],t["Controles preparados"]],
+    ["Espera del snapshot local",escucha,t["Primer snapshot local aplicado"]],
+    ["Espera del snapshot del servidor",escucha,t["Primer snapshot del servidor aplicado"]]
+  ].filter(([,inicio,fin]) => inicio !== undefined && fin !== undefined && fin >= inicio)
+    .map(([etapa,inicio,fin]) => [etapa,fin-inicio]);
+  const lineas = pares => pares.map(([etapa,ms]) => `${etapa} · ${Math.round(ms)} ms`);
+  return [`Pedidos ${VERSION}`, S.online ? "En línea al consultar" : "Sin conexión al consultar",
+    "", "Tiempos desde la apertura", ...lineas(Object.entries(t).sort((a,b) => a[1] - b[1])),
+    "", "Duraciones", ...lineas([...duraciones,...Object.entries(duracionesArranque)])].join("\n");
+}
 function abrirDiagnosticoArranque(){
-  const conexion = S.online ? "En línea al consultar" : "Sin conexión al consultar";
-  const lineas = [`Pedidos ${VERSION}`, conexion,
-    ...Object.entries(tiemposArranque).sort((a,b) => a[1] - b[1]).map(([etapa,ms]) => `${etapa} · ${ms} ms`)];
   const ov = modal(`<div class="mh"><h2>Diagnóstico de arranque</h2><button class="ib" data-close aria-label="Cerrar">${I("x")}</button></div>
-    <div class="mb"><textarea class="inp" aria-label="Tiempos de arranque" rows="9" readonly>${esc(lineas.join("\n"))}</textarea></div>
+    <div class="mb"><textarea class="inp" aria-label="Tiempos de arranque" rows="9" readonly>${esc(textoDiagnosticoArranque())}</textarea></div>
     <div class="mf"><button type="button" class="btn" data-copiar>Copiar diagnóstico</button></div>`);
   $("[data-copiar]",ov).onclick = async () => {
     const campo = $("textarea",ov);

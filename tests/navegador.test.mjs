@@ -1708,6 +1708,14 @@ test("Ajustes copia solo tiempos y estado local en el diagnóstico de arranque",
     });
     Object.defineProperty(navigator,"clipboard",{value:{writeText:async texto => { window.diagnosticoCopiado = texto; }}});
     marcarArranque("Módulos listos");
+    marcarArranque("Inicio de restauración Auth");
+    marcarArranque("Primera respuesta de Auth");
+    localStorage.setItem("cs-arranque",JSON.stringify({
+      uid:S.uid,me:S.me,sistema:{iniciado:true},pedidos:{p:{nota:"pedido reservado"}}
+    }));
+    leerArranque(S.uid);
+    marcarArranque("Escucha de pedidos iniciada");
+    marcarArranque("Primer snapshot local aplicado");
     render();
   `);
   const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
@@ -1720,7 +1728,12 @@ test("Ajustes copia solo tiempos y estado local en el diagnóstico de arranque",
     await page.getByRole("button",{name:"Diagnóstico de arranque",exact:true}).click();
     const informe = page.getByRole("textbox",{name:"Tiempos de arranque"});
     const texto = await informe.inputValue();
-    assert.match(texto,/^Pedidos v3\.70\.15\nSin conexión al consultar\nMódulos listos · \d+ ms\nControles preparados · \d+ ms$/);
+    assert.match(texto,/^Pedidos v3\.70\.15\nSin conexión al consultar/);
+    for (const fase of ["Antes de Auth","Restauración de sesión","Lectura de copia local",
+      "Deserialización de copia local","Primer render","Espera del snapshot local"]) {
+      assert.match(texto,new RegExp("^"+fase+" · \\d+ ms$","m"));
+    }
+    assert.doesNotMatch(texto,/reservado|Espera del snapshot del servidor/i);
     await page.getByRole("button",{name:"Copiar diagnóstico"}).click();
     assert.equal(await page.evaluate(() => diagnosticoCopiado),texto);
   } finally { await navegador?.close(); server.close(); }
