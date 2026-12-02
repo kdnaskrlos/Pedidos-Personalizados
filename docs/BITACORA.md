@@ -1,5 +1,11 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-02 · Candidata v3.70.14
+
+- Base v3.70.13 publicada, PR #21 fusionado. Revisión estática de arranque: se mantiene la carga diferida y la verificación de cuenta; no se atribuye la lentitud física a una causa sin medirla.
+- Compresión de nuevas referencias y ediciones: lado mayor 1200 px, WebP .72 o JPEG .75, objetivo de 200.000 caracteres Base64 (~150 kB binarios), miniaturas 240 px al .60. Conserva HEIC, historial, permisos y límite de seguridad; no migra fotos existentes.
+- Evita precargar dos veces el mismo HTML, conserva el decodificador HEIC offline y actualiza la caché a `pedidos-v192`. Pruebas de dimensiones, formato, peso, navegación y migración PWA. CI y prueba física pendientes. [Auditoría](rendimiento-v3.70.14.md)
+
 ## 2026-12-01 · Candidata v3.70.13
 
 - Base oficial v3.70.12 (`1da18f0`). El arranque usa Plus Jakarta Sans local sin esperar su descarga, procesa cambios de pedidos de forma incremental y difiere escrituras de copias idénticas.

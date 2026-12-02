@@ -1,9 +1,10 @@
 // Permite instalar la app y abrirla al instante, con o sin internet.
 // La cola de pedidos usa IndexedDB y las lecturas guardadas usan la caché de Firebase.
 importScripts("./notificaciones-almacen.js");
-const CACHE = "pedidos-v191";
+const CACHE = "pedidos-v192";
 const LIBS = "libs-v1"; // Firebase y la fuente: archivos con versión fija, se guardan una vez
-const SHELL = ["./", "./index.html", "./config.js", "./pagos.mjs", "./calendario.mjs", "./notas.mjs", "./notificaciones.mjs", "./notificaciones-almacen.js", "./notificaciones-historial.mjs", "./notificaciones-ui.mjs", "./push-config.mjs", "./pedido-export.mjs", "./tallas-resumen.mjs", "./heic.mjs", "./fotos-cache.mjs", "./fonts/plus-jakarta-sans-cyrillic-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-wght-normal.woff2", "./fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2",  "./heic-worker.mjs", "./vendor/libheif-bundle.mjs", "./whatsapp.mjs", "./pedidos-sync.mjs", "./cola-local.mjs", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
+// La navegación a la raíz y a index.html comparte una sola copia del HTML.
+const SHELL = ["./index.html", "./config.js", "./pagos.mjs", "./calendario.mjs", "./notas.mjs", "./notificaciones.mjs", "./notificaciones-almacen.js", "./notificaciones-historial.mjs", "./notificaciones-ui.mjs", "./push-config.mjs", "./pedido-export.mjs", "./tallas-resumen.mjs", "./heic.mjs", "./fotos-cache.mjs", "./fonts/plus-jakarta-sans-cyrillic-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-wght-normal.woff2", "./fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2",  "./heic-worker.mjs", "./vendor/libheif-bundle.mjs", "./whatsapp.mjs", "./pedidos-sync.mjs", "./cola-local.mjs", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:"reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   const activar = caches.keys().then(ks =>
@@ -11,7 +12,7 @@ self.addEventListener("activate", e => {
     .then(() => self.clients.claim());
   // También registra la primera actualización desde una página anterior a v3.70.12.
   const historial = Promise.resolve().then(() => globalThis.almacenAvisos.agregarHistorial([{
-    ms:Date.now(),version:"v3.70.13",motivo:"worker-actualizado",etapa:"worker"
+    ms:Date.now(),version:"v3.70.14",motivo:"worker-actualizado",etapa:"worker"
   }])).catch(() => {});
   let plazo;
   const registrar = Promise.race([historial,new Promise(resolve => { plazo = setTimeout(resolve,500); })])
@@ -31,9 +32,9 @@ self.addEventListener("fetch", e => {
   // worker siguiente actualiza estos archivos, una vez precargados juntos.
   const nav = r.mode === "navigate";
   const deApp = [new URL("./", location.href).pathname, new URL("./index.html", location.href).pathname].includes(u.pathname);
-  if (nav && !deApp || !nav && !SHELL.some(path => new URL(path,location.href).pathname === u.pathname)) return;
+  if (nav && !deApp || !nav && !deApp && !SHELL.some(path => new URL(path,location.href).pathname === u.pathname)) return;
   e.respondWith(caches.open(CACHE).then(async c => {
-    const hit = await c.match(nav ? "./index.html" : r,{ignoreSearch:true});
+    const hit = await c.match(deApp ? "./index.html" : r,{ignoreSearch:true});
     return hit || fetch(r);
   }));
 });
