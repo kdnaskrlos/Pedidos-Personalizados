@@ -1,10 +1,15 @@
 # Bitácora de Pedidos Personalizados
 
-## 2026-12-02 · Candidata v3.70.14
+## 2026-12-02 · Candidata v3.70.15
+
+- Auditoría de arranque con CPU y red limitadas, cinco repeticiones por escenario y datos ficticios. El trabajo inicial usa la copia autorizada antes de procesar los snapshots. Se reutilizan cálculos por fecha y Ajustes ofrece un diagnóstico copiable sin información de clientes. Caché `pedidos-v193`. [Auditoría](rendimiento-v3.70.15.md)
+- Se formalizaron las responsabilidades de ChatGPT, Codex y el propietario. [AGENTS.md](../AGENTS.md)
+
+## 2026-12-02 · v3.70.14 publicada
 
 - Base v3.70.13 publicada, PR #21 fusionado. Revisión estática de arranque: se mantiene la carga diferida y la verificación de cuenta; no se atribuye la lentitud física a una causa sin medirla.
 - Compresión de nuevas referencias y ediciones: lado mayor 1200 px, WebP .72 o JPEG .75, objetivo de 200.000 caracteres Base64 (~150 kB binarios), miniaturas 240 px al .60. Conserva HEIC, historial, permisos y límite de seguridad; no migra fotos existentes.
-- Evita precargar dos veces el mismo HTML, conserva el decodificador HEIC offline y actualiza la caché a `pedidos-v192`. Pruebas de dimensiones, formato, peso, navegación y migración PWA. CI y prueba física pendientes. [Auditoría](rendimiento-v3.70.14.md)
+- Evita precargar dos veces el mismo HTML, conserva el decodificador HEIC offline y actualiza la caché a `pedidos-v192`. GitHub Pages sirve v3.70.14 desde `687c3a139700beeed191f51c8d6c2a7cb35d2573`. [Auditoría](rendimiento-v3.70.14.md)
 
 ## 2026-12-01 · Candidata v3.70.13
 

@@ -1,0 +1,18 @@
+# Pedidos Personalizados
+
+Este archivo guía el trabajo en este repositorio. La referencia de cada entrega se verifica en Git y se registra en [ESTADO_ACTUAL](docs/ESTADO_ACTUAL.md) y [BITACORA](docs/BITACORA.md).
+
+## Responsabilidades
+
+- **ChatGPT** lleva arquitectura, dirección del proyecto, planificación, auditoría independiente y supervisión.
+- **Codex** lleva implementación, investigación técnica, ejecución de pruebas y documentación. Reproduce los fallos cuando sea posible y entrega el cambio en una rama y un PR revisables.
+- **Propietario** realiza la validación funcional, incluidas las comprobaciones físicas, y autoriza la publicación.
+
+## Desarrollo y revisión
+
+- Mantener separado este repositorio de Punto de Venta y de los demás proyectos.
+- Conservar diseño, cálculos, pagos, numeración, autenticación, permisos por cuenta, sincronización, borradores, cola offline y notificaciones push, salvo el cambio expresamente solicitado.
+- Usar datos ficticios y los emuladores con proyecto `demo-pedidos-codex`. Cualquier intervención en Firebase de producción, incluidas reglas, funciones y datos, requiere autorización del propietario.
+- Para cambios de rendimiento, conservar la referencia reproducible, repetir ambas versiones con las mismas condiciones y distinguir simulaciones, emuladores y dispositivos físicos.
+- Antes de entregar, ejecutar `npm test`, `npm run test:emuladores` y `npm run test:navegador`, verificar GitHub Actions y documentar las limitaciones. Para cambios del shell PWA, verificar transición de caché, reapertura offline y compatibilidad HEIC.
+- Registrar la versión oficial y la candidata por separado. Publicar o fusionar únicamente con autorización del propietario.
