@@ -15,7 +15,10 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
-<script type="module" async src="./sesion-arranque.mjs"></script>
+<script>
+if (navigator.onLine && !navigator.serviceWorker?.controller && matchMedia("(pointer: coarse)").matches)
+  import("./sesion-arranque.mjs").then(({prepararSesion}) => prepararSesion()).catch(() => {});
+</script>
 <style>html,body{background:#fff;margin:0}html[data-theme="dark"],html[data-theme="dark"] body{background:#0e1319}</style>
 <script>try{const t=localStorage.getItem("cs-tema");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
@@ -1243,7 +1246,7 @@ html,body{overflow-x:clip}
 
 <script type="module">
 import { firebaseConfig } from "./config.js";
-import { sesionInicial } from "./sesion-arranque.mjs";
+import { prepararSesion } from "./sesion-arranque.mjs";
 import { entregasPorFecha, fechasDelMes } from "./calendario.mjs";
 import { crearCacheFotos } from "./fotos-cache.mjs";
 import { esHeif, cargarHeif, FORMATOS_FOTO } from "./heic.mjs";
@@ -1557,6 +1560,7 @@ const autorAviso = () => ({uid:S.uid,en:serverTimestamp()});
 try { history.scrollRestoration = "manual"; } catch(e) {}
 function boot(){
   marcarArranque("Módulos listos");
+  const sesionInicial = prepararSesion();
   if (!sesionInicial) return gateMsg("lock", "Falta conectar Firebase", "Abre el archivo config.js del repositorio y pega los datos de tu proyecto de Firebase. Los pasos están en GUIA.md.");
   tiemposArranque["Inicio de restauración Auth"] = sesionInicial.inicio;
   S.app = sesionInicial.app;

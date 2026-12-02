@@ -274,18 +274,31 @@ test("la fase inicial crea una sola instancia de Auth con la configuración de l
   const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
   const worker = await readFile(new URL("../sw.js",import.meta.url),"utf8");
   const modulo = await readFile(new URL("../sesion-arranque.mjs",import.meta.url),"utf8");
-  assert.match(html,/<script type="module" async src="\.\/sesion-arranque\.mjs">/);
-  assert.match(html,/import \{ sesionInicial \} from "\.\/sesion-arranque\.mjs"/);
+  const cabeza = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(([,codigo])=>codigo).find(codigo=>codigo.includes('import("./sesion-arranque.mjs")'));
+  assert.ok(cabeza);
+  let anticipadas = 0;
+  for (const [enLinea,worker,puntero] of [[true,false,true],[true,true,true],[false,false,true],[true,false,false]]) {
+    runInNewContext(cabeza.replace('import("./sesion-arranque.mjs")',"anticipar()"),{
+      navigator:{onLine:enLinea,serviceWorker:{controller:worker}},
+      matchMedia:consulta=>({matches:consulta === "(pointer: coarse)" && puntero}),
+      anticipar:()=>{ anticipadas++; return Promise.resolve({prepararSesion(){}}); }
+    });
+  }
+  assert.equal(anticipadas,1);
+  assert.match(html,/import \{ prepararSesion \} from "\.\/sesion-arranque\.mjs"/);
   assert.ok(worker.includes('"./sesion-arranque.mjs"'));
-  const codigo = modulo.replace(/^import .*$/gm,"").replace("export const","const") + "\nsesionInicial";
+  const codigo = modulo.replace(/^import .*$/gm,"").replace("export function","function") + "\nprepararSesion";
   const llamadas = [], app = {}, auth = {};
   const contexto = firebaseConfig => ({firebaseConfig,performance:{now:()=>15},
     initializeApp:cfg=>{ llamadas.push(cfg.apiKey); return app; },
     getAuth:activa=>{ assert.equal(activa,app); llamadas.push("auth"); return auth; }
   });
-  assert.equal(runInNewContext(codigo,contexto({apiKey:"PEGA-TU-CLAVE"})),null);
+  assert.equal(runInNewContext(codigo,contexto({apiKey:"PEGA-TU-CLAVE"}))(),null);
   assert.deepEqual(llamadas,[]);
-  const sesion = runInNewContext(codigo,contexto({apiKey:"simulada"}));
+  const preparar = runInNewContext(codigo,contexto({apiKey:"simulada"}));
+  const sesion = preparar();
+  assert.equal(preparar(),sesion);
   assert.equal(sesion.auth,auth);
   assert.equal(sesion.inicio,15);
   assert.deepEqual(llamadas,["simulada","auth"]);
