@@ -40,5 +40,12 @@ jobs:
           assert.ok(probarNotificacion.__endpoint.callableTrigger);
           JS
       - run: npm run test:emuladores
-      - run: npx --no-install playwright-core install --with-deps chromium
+      - name: Preparar navegador Chromium
+        run: |
+          if navegador=$(command -v google-chrome); then
+            echo "CHROMIUM_PATH=$navegador" >> "$GITHUB_ENV"
+            "$navegador" --version
+          else
+            npx --no-install playwright-core install --with-deps chromium
+          fi
       - run: npm run test:navegador

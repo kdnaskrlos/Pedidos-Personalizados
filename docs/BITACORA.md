@@ -1,5 +1,12 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-01 · Candidata v3.70.13
+
+- Base oficial v3.70.12 (`1da18f0`). El arranque usa Plus Jakarta Sans local sin esperar su descarga, procesa cambios de pedidos de forma incremental y difiere escrituras de copias idénticas.
+- Las miniaturas se cargan cerca del área visible. El visor prioriza la referencia seleccionada y las vecinas, limita las lecturas concurrentes y expulsa las entradas menos recientes. Edición y descarga usan el original disponible.
+- Caché `pedidos-v191`. Se mantienen la cola offline y el diagnóstico de notificaciones. Candidata pendiente de aprobación y validación física. [Mediciones, decisiones y protocolo](rendimiento-v3.70.13.md)
+- PR #21 en borrador. Comparación de tres repeticiones por escenario, de 100 a 5.000 pedidos. La candidata completó los tres recorridos de escritorio con 5.000 pedidos, frente a uno en la base. [PR #21](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/21)
+
 ## 2026-12-01 · Candidata v3.70.12
 - Revisión adicional del PR #20: un registro ausente se diagnostica sin restaurar la autorización. La suscripción al perfil se reintenta automáticamente ante errores transitorios.
 

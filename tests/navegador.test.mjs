@@ -17,7 +17,7 @@ for (const host of [auth,firestore]) assert.match(host || "", /^(127\.0\.0\.1|lo
 const [dbHost, dbPort] = firestore.split(":");
 const firebaseCdn = "https://www.gstatic.com/firebasejs/10.12.2/";
 const curl = promisify(execFile);
-const mime = {html:"text/html",js:"text/javascript",mjs:"text/javascript",png:"image/png",webmanifest:"application/manifest+json"};
+const mime = {html:"text/html",js:"text/javascript",mjs:"text/javascript",woff2:"font/woff2",png:"image/png",webmanifest:"application/manifest+json"};
 
 async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
   const original = await readFile(new URL("index.html",root),"utf8");
@@ -54,10 +54,14 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
       if (path === "/" || path === "/index.html") {
         res.setHeader("Content-Type",mime.html);
         data = html;
-      } else if (path === "/sw.js" && workerInicial) {
+      } else if (path === "/sw.js") {
         res.setHeader("Content-Type",mime.js);
         res.setHeader("Cache-Control","no-store");
-        data = workerInicial;
+        // El SDK se sirve bajo /sdk/ en esta instancia aislada. Conserva
+        // para ese espejo la misma estrategia que usa gstatic en la app.
+        data = (workerInicial ?? await readFile(new URL("sw.js",root),"utf8"))
+          .replace('u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/")',
+            '(u.origin === location.origin && u.pathname.startsWith("/sdk/"))');
       } else if (path === "/config.js") {
         // No se abre config.js del repositorio.
         res.setHeader("Content-Type",mime.js);
@@ -74,7 +78,7 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
           sdk.set(path,asset);
         }
         data = await sdk.get(path);
-      } else if (/^\/(?:(?:vendor\/)?[a-z0-9-]+\.(?:js|mjs|png|webmanifest))$/.test(path)) {
+      } else if (/^\/(?:(?:(?:vendor|fonts)\/)?[a-z0-9-]+\.(?:js|mjs|png|webmanifest|woff2))$/.test(path)) {
         res.setHeader("Content-Type",mime[path.split(".").at(-1)]);
         data = await readFile(new URL(path.slice(1),root));
       } else {
@@ -644,7 +648,9 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     assert.equal(await ajustesNotificaciones.locator('[data-nt-tipo="estado"]').isChecked(),false);
     await page.locator('.side [data-view="resumen"]:visible').click();
     for (const tab of paginas) {
-      await tab.waitForFunction(() => !!navigator.serviceWorker.controller && !!localStorage.getItem("cs-arranque"));
+      // Al volver al resumen, el historial sale de la vista o ventana anterior
+      // de forma asíncrona. La recarga prueba el arranque desde ese estado.
+      await tab.waitForFunction(() => !history.state?.cs && !!navigator.serviceWorker.controller && !!localStorage.getItem("cs-arranque"));
       await tab.reload();
       await visible(tab.locator(".shell"));
       await tab.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -704,10 +710,10 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await page.locator(".oc2:visible").filter({hasText:/Tema Escritorio/i}).click();
     await visible(page.getByText("Nota Tema Escritorio",{exact:false}));
     assert.match(await page.locator(".pdpay").innerText(),/19\.97/);
+    await page.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.querySelectorAll(".pdmd img[data-foto]")].filter(img => img.naturalWidth).length === 2);
     const detalle = page.locator(".pdmd"), visor = page.getByRole("dialog",{name:"Referencias"});
     const bytesDe = async (tab, n) => Buffer.from((await tab.locator(".pdmd img[data-foto]").nth(n).getAttribute("src")).split(",")[1],"base64");
-    const guardadas = await Promise.all([bytesDe(page,0),bytesDe(page,1)]);
     assert.equal(await detalle.locator(".imgbox button").count(),2);
     assert.equal(await detalle.getByRole("button",{name:/Descargar referencia/}).count(),0);
     await oculto(visor);
@@ -848,6 +854,7 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await recuperado.click();
     await visible(cel.getByText(/Nota Pedido Recuperado/i));
     assert.match(await cel.locator(".pdpay").innerText(),/22\.10/);
+    await cel.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await cel.waitForFunction(() => document.querySelector(".pdmd img[data-foto]")?.naturalWidth > 0);
     await cel.locator(".pdback").click();
 
@@ -884,6 +891,7 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await historico.click();
     assert.match(await cel.locator(".pdpay").innerText(),/9\.40/);
     await visible(cel.getByText("Nota histórica"));
+    await cel.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await cel.waitForFunction(() => document.querySelector(".pdmd img[data-foto]")?.naturalWidth > 0);
     assert.deepEqual(await bytesDe(cel,0),bytes);
     await cel.locator("#d-edit").click();
@@ -1545,7 +1553,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       await historial.anotar("suspension",{etapa:"sesion",uid:"secreto-ensayo"});
       window.conexionAvisos.close();
       if (!(await globalThis.almacenAvisos.leer()).habilitado) throw new Error("Se perdió la intención al reabrir IndexedDB.");
-      await caches.open("pedidos-v189");
+      await caches.open("pedidos-v190");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1559,7 +1567,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v190") && !claves.includes("pedidos-v189");
+      return claves.includes("pedidos-v191") && !claves.includes("pedidos-v190");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1586,7 +1594,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await visible(page.getByText("Historial copiado.",{exact:true}));
     const copia = await page.evaluate(() => window.textoCopiado);
     assert.match(copia,/v3\.70\.12 · suspension/);
-    assert.match(copia,/v3\.70\.12 · worker-actualizado/);
+    assert.match(copia,/v3\.70\.13 · worker-actualizado/);
     assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();
@@ -1688,4 +1696,61 @@ test("escritorio: recupera una vinculación v3.70.6 con el mismo ID tras el rech
     await navegador?.close();
     server.close();
   }
+});
+
+test("el visor abre con miniatura y cancela referencias alejadas al navegar o cerrar", {timeout:30000}, async () => {
+  const {server,url} = await appDePrueba(`
+    window.peticiones = [];
+    const foto = ancho => "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="' + ancho + '" height="100"/>');
+    window.abrirVisorPrueba = () => lightbox(Array.from({length:6},(_,i) => ({
+      src:foto(240),
+      cargar:({signal}) => new Promise(resolve => window.peticiones.push({i,signal,entregar:() => resolve(foto(1600+i))}))
+    })),{inicio:2});
+    window.abrirVisorSinRed = () => {
+      let intentos = 0;
+      lightbox([{cargar:async () => {
+        if (++intentos === 1) throw new Error("unavailable");
+        return foto(1600);
+      }}]);
+    };
+    window.dimensionesCodificadas = async () => {
+      const lienzo = document.createElement("canvas");
+      lienzo.width = 3200; lienzo.height = 800;
+      const entrada = await new Promise(resolve => lienzo.toBlob(resolve,"image/png"));
+      const {data,mini} = await toDataURL(entrada);
+      return Promise.all([data,mini].map(src => new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => resolve([img.naturalWidth,img.naturalHeight]);
+        img.src = src;
+      })));
+    };
+  `);
+  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+  let navegador;
+  try {
+    navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
+    const page = await navegador.newPage({viewport:{width:1280,height:800},reducedMotion:"reduce"});
+    await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
+    await page.goto(url);
+    await page.waitForFunction(() => !!window.abrirVisorPrueba);
+    assert.deepEqual(await page.evaluate(() => window.dimensionesCodificadas()),[[1600,400],[240,60]]);
+    await page.evaluate(() => window.abrirVisorPrueba());
+    const visor = page.getByRole("dialog",{name:"Referencias"});
+    await visible(visor);
+    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 240);
+    assert.deepEqual(await page.evaluate(() => peticiones.map(p=>p.i)),[2,1,3]);
+    await visor.press("ArrowRight");
+    await visor.press("ArrowRight");
+    await page.evaluate(() => peticiones.filter(p => p.signal.aborted).forEach(p => p.entregar()));
+    assert.equal(await visor.locator(".lbs[aria-hidden=false] img").evaluate(img=>img.naturalWidth),240);
+    await page.evaluate(() => peticiones.find(p => p.i === 4 && !p.signal.aborted).entregar());
+    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 1604);
+    await visor.getByRole("button",{name:"Cerrar"}).click();
+    await oculto(visor);
+    assert.ok(await page.evaluate(() => peticiones.every(p => p.signal.aborted)));
+    await page.evaluate(() => window.abrirVisorSinRed());
+    await visible(visor.getByText("Foto 1 de 1 · No se pudo cargar"));
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 1600);
+  } finally { await navegador?.close(); server.close(); }
 });

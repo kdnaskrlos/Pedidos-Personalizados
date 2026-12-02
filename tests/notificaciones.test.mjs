@@ -157,14 +157,14 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
     await espera;
   };
   runInNewContext(await readFile(new URL("../sw.js",import.meta.url),"utf8"),{self,location:url,URL,setTimeout,clearTimeout,importScripts() {},
-    almacenAvisos:{leer:async () => intencion},caches:{open:async () => cache,keys:async () => ["pedidos-v189","pedidos-v190","pedidos-push-v1","libs-v1"],
+    almacenAvisos:{leer:async () => intencion},caches:{open:async () => cache,keys:async () => ["pedidos-v190","pedidos-v191","pedidos-push-v1","libs-v1"],
     delete:async clave => { borradas.push(clave); }}});
   const datos = {app:"pedidos",uid:"uid123",dispositivo:"id-1",evento:"e1",pedidoId:"p-1",titulo:"Actualizado",cuerpo:"Ana modificó un pedido."};
   await lanzar("push",{data:{json:() => ({data:datos})}});
   assert.equal(mostrados.length,0);
   vinculos.set(binding,{json:async () => ({uid:"uid123",id:"id-1"})});
   await lanzar("activate",{});
-  assert.deepEqual(borradas,["pedidos-v189"]);
+  assert.deepEqual(borradas,["pedidos-v190"]);
   await lanzar("push",{data:{json:() => ({data:datos})}});
   assert.equal(mostrados.length,0);
   intencion = {uid:datos.uid,id:datos.dispositivo,habilitado:true,entrega:true};
@@ -194,6 +194,33 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
   vinculos.set(baja,{json:async () => ({uid:datos.uid})});
   await lanzar("push",{data:{json:() => ({data:{...datos,evento:"e5"}})}});
   assert.equal(mostrados.length,2);
+});
+
+test("el shell del worker usa su propia versión de HTML y módulos sin revalidarlos por separado", async () => {
+  const handlers = {}, red = [], consultas = [];
+  const location = new URL("https://example.test/Pedidos/sw.js");
+  runInNewContext(await readFile(new URL("../sw.js",import.meta.url),"utf8"),{
+    self:{location,addEventListener:(tipo,fn) => { handlers[tipo] = fn; }},location,URL,importScripts() {},
+    caches:{open:async clave => {
+      assert.equal(clave,"pedidos-v191");
+      return {match:async (ruta,{ignoreSearch}) => {
+        consultas.push(typeof ruta === "string" ? ruta : new URL(ruta.url).pathname);
+        assert.equal(ignoreSearch,true);
+        return "precargado";
+      }};
+    }},
+    fetch:async ruta => red.push(ruta.url)
+  });
+  const pedir = (ruta,mode) => {
+    let respuesta;
+    handlers.fetch({request:{url:new URL(ruta,location).href,method:"GET",mode},respondWith:p => { respuesta = p; }});
+    return respuesta;
+  };
+  assert.equal(await pedir("./?aviso=un-pedido","navigate"),"precargado");
+  assert.equal(await pedir("./fotos-cache.mjs","cors"),"precargado");
+  assert.equal(await pedir("./demo/index.html","navigate"),undefined);
+  assert.deepEqual(consultas,["./index.html","/Pedidos/fotos-cache.mjs"]);
+  assert.deepEqual(red,[]);
 });
 
 const historialReal = (await readFile(new URL("../notificaciones-historial.mjs",import.meta.url),"utf8"))
