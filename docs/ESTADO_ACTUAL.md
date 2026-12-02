@@ -1,15 +1,15 @@
 # Estado actual de Pedidos Personalizados
 
 - Actualización del 1 de diciembre de 2026.
-- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial `main` v3.70.11 en `149eb4356f64514308f050cf9b2256a5e539cdd1`.
-- Candidata `v3.70.12` en `codex/v3.70.12-intencion-avisos`. Caché PWA `pedidos-v190`. Pendiente de revisión y comprobación física.
+- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial v3.70.12 en `1da18f0fba1e86aeb8965a539b3cc2e9a878efed`, con caché `pedidos-v190`.
+- Candidata `v3.70.13` en `codex/v3.70.13-rendimiento`, con caché `pedidos-v191`. En revisión, pendiente de validación física y aprobación de publicación. [Auditoría de rendimiento](rendimiento-v3.70.13.md)
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 - Versión de la entrega anterior `v3.70.6`, desde la base `v3.70.5`.
 - Diseño y publicación aprobados por el propietario, con publicación condicionada a CI en verde. [PR #14](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/14) · [Issue #13](https://github.com/kdnaskrlos/Pedidos-Personalizados/issues/13)
 
 ## Incidencia de notificaciones en móvil
 
-El propietario confirmó que escritorio funciona y que el interruptor móvil se apaga tras un tiempo en v3.70.11. Se reprodujeron tres rutas en la base: lectura temporal de permiso `default`, sesión aún no restaurada y rechazo de IndexedDB al recibir un mensaje de BroadcastChannel. La candidata conserva la intención, separa permiso y registro, y añade 100 eventos locales consultables y copiables. Sigue pendiente identificar el desencadenante en el teléfono y verificar FCM real. [Auditoría y protocolo](notificaciones-push.md#v37012--incidencia-del-interruptor-móvil)
+El propietario confirmó que escritorio funciona y que el interruptor móvil se apaga tras un tiempo en v3.70.11. Se reprodujeron una lectura temporal de permiso `default`, una sesión aún sin restaurar y un rechazo de IndexedDB al recibir un mensaje de BroadcastChannel. v3.70.12 conserva la intención, separa permiso y registro y añade 100 eventos locales consultables y copiables. Sigue pendiente identificar el desencadenante en el teléfono y verificar FCM real. [Auditoría y protocolo](notificaciones-push.md#v37012--incidencia-del-interruptor-móvil)
 
 ## Auditoría de v3.70.7
 
