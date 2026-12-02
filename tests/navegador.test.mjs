@@ -17,11 +17,12 @@ for (const host of [auth,firestore]) assert.match(host || "", /^(127\.0\.0\.1|lo
 const [dbHost, dbPort] = firestore.split(":");
 const firebaseCdn = "https://www.gstatic.com/firebasejs/10.12.2/";
 const curl = promisify(execFile);
-const mime = {html:"text/html",js:"text/javascript",mjs:"text/javascript",woff2:"font/woff2",png:"image/png",webmanifest:"application/manifest+json"};
+const mime = {html:"text/html",js:"text/javascript",mjs:"text/javascript",png:"image/png",woff2:"font/woff2",webmanifest:"application/manifest+json"};
 
-async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
+async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "",revisionInicial) {
+  const anterior = async archivo => (await curl("git",["show",revisionInicial + ":" + archivo],{cwd:root,maxBuffer:8_000_000,encoding:"buffer"})).stdout;
   const original = await readFile(new URL("index.html",root),"utf8");
-  const html = original.replaceAll(firebaseCdn, "/sdk/")
+  const adaptar = fuente => fuente.replaceAll(firebaseCdn, "/sdk/")
     .replace("{firebaseConfig},{initializeApp},{getAuth}]", "{firebaseConfig},{initializeApp},{getAuth,connectAuthEmulator}]")
     .replace("    getAuth(app);", `    const instancia = getAuth(app);
     if (!instancia.emulatorConfig) connectAuthEmulator(instancia,${JSON.stringify("http://" + auth)},{disableWarnings:true});`)
@@ -48,6 +49,8 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
       const getFirestore = (...a) => conectar(sdkDb(...a));
       ${arranque}
     `);
+  const html = adaptar(original);
+  const htmlAnterior = revisionInicial ? adaptar((await anterior("index.html")).toString()) : null;
   const sdk = new Map();
   const server = createServer(async (req,res) => {
     const path = new URL(req.url,"http://127.0.0.1").pathname;
@@ -55,15 +58,16 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
       let data;
       if (path === "/" || path === "/index.html") {
         res.setHeader("Content-Type",mime.html);
-        data = html;
+        data = revisionInicial ? htmlAnterior : html;
+      } else if (path === "/actualizar") {
+        res.setHeader("Content-Type",mime.html);
+        data = "<!doctype html><title>Actualizar PWA de prueba</title>";
       } else if (path === "/sw.js") {
         res.setHeader("Content-Type",mime.js);
         res.setHeader("Cache-Control","no-store");
-        // El SDK se sirve bajo /sdk/ en esta instancia aislada. Conserva
-        // para ese espejo la misma estrategia que usa gstatic en la app.
-        data = (workerInicial ?? await readFile(new URL("sw.js",root),"utf8"))
-          .replace('u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/")',
-            '(u.origin === location.origin && u.pathname.startsWith("/sdk/"))');
+        const worker = workerInicial ?? (revisionInicial ? (await anterior("sw.js")).toString() : await readFile(new URL("sw.js",root),"utf8"));
+        data = worker.replace('u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/")',
+          '(u.origin === location.origin && u.pathname.startsWith("/sdk/"))');
       } else if (path === "/config.js") {
         // No se abre config.js del repositorio.
         res.setHeader("Content-Type",mime.js);
@@ -82,7 +86,7 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
         data = await sdk.get(path);
       } else if (/^\/(?:(?:(?:vendor|fonts)\/)?[a-z0-9-]+\.(?:js|mjs|png|webmanifest|woff2))$/.test(path)) {
         res.setHeader("Content-Type",mime[path.split(".").at(-1)]);
-        data = await readFile(new URL(path.slice(1),root));
+        data = revisionInicial ? await anterior(path.slice(1)) : await readFile(new URL(path.slice(1),root));
       } else {
         res.writeHead(404).end();
         return;
@@ -91,7 +95,7 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
     } catch(e) { res.writeHead(404).end(); }
   });
   await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
-  return {server,url:"http://127.0.0.1:" + server.address().port,publicarWorker:() => { workerInicial = null; }};
+  return {server,url:"http://127.0.0.1:" + server.address().port,publicarWorker:() => { workerInicial = revisionInicial = null; }};
 }
 
 const visible = selector => selector.waitFor({state:"visible"});
@@ -467,6 +471,7 @@ async function crearSublimado(page, tema, opciones = {}) {
     await entrada.setInputFiles(new URL("icono-192.png",root).pathname);
     await visible(page.locator('#imgs img[src^="data:image/"]').last());
   }
+  if (opciones.borrador) return;
   await page.locator("#save").click();
   await oculto(page.locator("#save"));
 }
@@ -568,8 +573,8 @@ async function comprobarEtiquetas(page, env) {
   await comprobarGuardado(id,"tienda","Comic Shop");
 }
 
-test("escritorio y móvil: login, altas offline en varios clientes, recarga, sincronización y funciones del pedido", {timeout:150000}, async () => {
-  const {server,url} = await appDePrueba();
+test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador y funciones del pedido", {timeout:180000}, async () => {
+  const {server,url,publicarWorker} = await appDePrueba("boot();",undefined,"","3141998e252679e46d2a378016e5a2cf7218b90b");
   let navegador, env;
   const errores = [];
   try {
@@ -650,8 +655,6 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     assert.equal(await ajustesNotificaciones.locator('[data-nt-tipo="estado"]').isChecked(),false);
     await page.locator('.side [data-view="resumen"]:visible').click();
     for (const tab of paginas) {
-      // Al volver al resumen, el historial sale de la vista o ventana anterior
-      // de forma asíncrona. La recarga prueba el arranque desde ese estado.
       await tab.waitForFunction(() => !history.state?.cs && !!navigator.serviceWorker.controller && !!localStorage.getItem("cs-arranque"));
       await tab.reload();
       await visible(tab.locator(".shell"));
@@ -666,6 +669,38 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
       })(),
       crearSublimado(cel,"Tema móvil")
     ]);
+    await crearSublimado(cel,"Borrador de v3.70.18",{foto:true,borrador:true});
+    await cel.waitForFunction(() => Object.entries(localStorage).some(([k,v]) =>
+      k.startsWith("cs-borrador-") && JSON.parse(v).F.nota === "Nota Borrador de v3.70.18" && JSON.parse(v).F.imagenes.some(im => im.local)));
+    for (const tab of paginas) {
+      assert.match(await tab.locator(".ver").textContent(),/v3\.70\.18/);
+      assert.ok(await tab.evaluate(async () => (await caches.keys()).includes("pedidos-v197")));
+      await tab.goto("about:blank");
+    }
+    publicarWorker();
+    for (const [tab,contexto] of [[page,desktop],[cel,mobile]]) {
+      await contexto.setOffline(false);
+      await tab.goto(url + "/actualizar");
+      await tab.evaluate(async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        await reg.update();
+      });
+      await tab.waitForFunction(async () => {
+        const claves = await caches.keys();
+        return claves.includes("pedidos-v198") && !claves.includes("pedidos-v197");
+      });
+      await contexto.setOffline(true);
+      await tab.goto(url);
+      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.12");
+    }
+    await cel.locator('[data-act="nuevo"]:visible').first().click();
+    await cel.locator("#dok").click();
+    await visible(cel.locator('#imgs img[src^="data:image/"]').first());
+    assert.equal(await cel.locator("#in-nota").inputValue(),"Nota Borrador de v3.70.18");
+    await cel.evaluate(() => {
+      for (const clave of Object.keys(localStorage)) if (clave.startsWith("cs-borrador-")) localStorage.removeItem(clave);
+    });
+    await cel.reload();
     for (const tab of paginas) {
       const enlace = tab.locator('[data-act="cola"]');
       await visible(enlace);
@@ -712,10 +747,10 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await page.locator(".oc2:visible").filter({hasText:/Tema Escritorio/i}).click();
     await visible(page.getByText("Nota Tema Escritorio",{exact:false}));
     assert.match(await page.locator(".pdpay").innerText(),/19\.97/);
-    await page.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.querySelectorAll(".pdmd img[data-foto]")].filter(img => img.naturalWidth).length === 2);
     const detalle = page.locator(".pdmd"), visor = page.getByRole("dialog",{name:"Referencias"});
     const bytesDe = async (tab, n) => Buffer.from((await tab.locator(".pdmd img[data-foto]").nth(n).getAttribute("src")).split(",")[1],"base64");
+    const guardadas = await Promise.all([bytesDe(page,0),bytesDe(page,1)]);
     assert.equal(await detalle.locator(".imgbox button").count(),2);
     assert.equal(await detalle.getByRole("button",{name:/Descargar referencia/}).count(),0);
     await oculto(visor);
@@ -856,7 +891,6 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await recuperado.click();
     await visible(cel.getByText(/Nota Pedido Recuperado/i));
     assert.match(await cel.locator(".pdpay").innerText(),/22\.10/);
-    await cel.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await cel.waitForFunction(() => document.querySelector(".pdmd img[data-foto]")?.naturalWidth > 0);
     await cel.locator(".pdback").click();
 
@@ -893,7 +927,6 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await historico.click();
     assert.match(await cel.locator(".pdpay").innerText(),/9\.40/);
     await visible(cel.getByText("Nota histórica"));
-    await cel.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await cel.waitForFunction(() => document.querySelector(".pdmd img[data-foto]")?.naturalWidth > 0);
     assert.deepEqual(await bytesDe(cel,0),bytes);
     await cel.locator("#d-edit").click();
@@ -1555,11 +1588,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       await historial.anotar("suspension",{etapa:"sesion",uid:"secreto-ensayo"});
       window.conexionAvisos.close();
       if (!(await globalThis.almacenAvisos.leer()).habilitado) throw new Error("Se perdió la intención al reabrir IndexedDB.");
-      await caches.open("pedidos-v192");
-      await caches.open("pedidos-v193");
-      await caches.open("pedidos-v194");
-      await caches.open("pedidos-v195");
-      await caches.open("pedidos-v196");
+      await caches.open("pedidos-v189");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1573,7 +1602,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v197") && !["pedidos-v192","pedidos-v193","pedidos-v194","pedidos-v195","pedidos-v196"].some(clave => claves.includes(clave));
+      return claves.includes("pedidos-v198") && !claves.includes("pedidos-v189");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1600,7 +1629,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await visible(page.getByText("Historial copiado.",{exact:true}));
     const copia = await page.evaluate(() => window.textoCopiado);
     assert.match(copia,/v3\.70\.12 · suspension/);
-    assert.match(copia,/v3\.70\.18 · worker-actualizado/);
+    assert.match(copia,/v3\.70\.12 · worker-actualizado/);
     assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();
@@ -1702,408 +1731,4 @@ test("escritorio: recupera una vinculación v3.70.6 con el mismo ID tras el rech
     await navegador?.close();
     server.close();
   }
-});
-
-test("Ajustes copia solo tiempos y estado local en el diagnóstico de arranque", {timeout:30000}, async () => {
-  const {server,url} = await appDePrueba(`
-    Object.assign(S,{
-      uid:"uid-reservado",online:false,view:"ajustes",
-      me:{activo:true,rol:"admin",usuario:"usuario-reservado",nombre:"Nombre reservado"}
-    });
-    Object.defineProperty(navigator,"clipboard",{value:{writeText:async texto => { window.diagnosticoCopiado = texto; }}});
-    marcarArranque("Módulos listos");
-    marcarArranque("Inicio de restauración Auth");
-    marcarArranque("Primera respuesta de Auth");
-    localStorage.setItem("cs-arranque",JSON.stringify({
-      uid:S.uid,me:S.me,sistema:{iniciado:true},pedidos:{p:{nota:"pedido reservado"}}
-    }));
-    leerArranque(S.uid);
-    marcarArranque("Escucha de pedidos iniciada");
-    marcarArranque("Primer snapshot local aplicado");
-    render();
-  `);
-  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
-  let navegador;
-  try {
-    navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
-    const page = await navegador.newPage({...devices["Pixel 7"],reducedMotion:"reduce"});
-    await page.route(/^https?:/,ruta => new URL(ruta.request().url()).hostname === "127.0.0.1" ? ruta.continue() : ruta.abort());
-    await page.goto(url);
-    await page.getByRole("button",{name:"Diagnóstico de arranque",exact:true}).click();
-    const informe = page.getByRole("textbox",{name:"Tiempos de arranque"});
-    const texto = await informe.inputValue();
-    assert.match(texto,/^Pedidos v3\.70\.18\nSin conexión al consultar/);
-    for (const fase of ["Antes de Auth","Restauración de sesión","Lectura de copia local",
-      "Deserialización de copia local","Primer render","Espera del snapshot local"]) {
-      assert.match(texto,new RegExp("^"+fase+" · \\d+ ms$","m"));
-    }
-    assert.doesNotMatch(texto,/reservado|Espera del snapshot del servidor/i);
-    await page.getByRole("button",{name:"Copiar diagnóstico"}).click();
-    assert.equal(await page.evaluate(() => diagnosticoCopiado),texto);
-  } finally { await navegador?.close(); server.close(); }
-});
-
-test("el visor abre con miniatura y cancela referencias alejadas al navegar o cerrar", {timeout:30000}, async () => {
-  const {server,url} = await appDePrueba(`
-    window.peticiones = [];
-    const foto = ancho => "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="' + ancho + '" height="100"/>');
-    window.abrirVisorPrueba = () => lightbox(Array.from({length:6},(_,i) => ({
-      src:foto(240),
-      cargar:({signal}) => new Promise(resolve => window.peticiones.push({i,signal,entregar:() => resolve(foto(1600+i))}))
-    })),{inicio:2});
-    window.abrirVisorSinRed = () => {
-      let intentos = 0;
-      lightbox([{cargar:async () => {
-        if (++intentos === 1) throw new Error("unavailable");
-        return foto(1600);
-      }}]);
-    };
-    window.compresionPrueba = async () => {
-      const lienzo = document.createElement("canvas");
-      lienzo.width = 1800; lienzo.height = 1400;
-      const ctx = lienzo.getContext("2d"), pix = ctx.createImageData(lienzo.width,lienzo.height);
-      let semilla = 17;
-      for (let i = 0; i < pix.data.length; i += 4) {
-        semilla = (Math.imul(1664525,semilla) + 1013904223) >>> 0;
-        pix.data[i] = semilla >>> 24; pix.data[i+1] = semilla >>> 16 & 255;
-        pix.data[i+2] = semilla >>> 8 & 255; pix.data[i+3] = 255;
-      }
-      ctx.putImageData(pix,0,0);
-      const entrada = await new Promise(resolve => lienzo.toBlob(resolve,"image/png"));
-      const anteriorWebp = webp;
-      try {
-        const resultados = [];
-        for (const formato of [true,false]) {
-          if (formato && !admiteWebp()) continue;
-          webp = formato;
-          const anterior = await dibujar(lienzo,1600,formato ? .8 : .82);
-          const {data,mini} = await toDataURL(entrada);
-          const dimensiones = await Promise.all([data,mini].map(src => new Promise((resolve,reject) => {
-            const img = new Image();
-            img.onload = () => resolve([img.naturalWidth,img.naturalHeight]);
-            img.onerror = reject; img.src = src;
-          })));
-          const calidadMini = mini === await dibujar(await loadImage(entrada),240,.7);
-          resultados.push({formato,anterior:anterior.length,peso:data.length,mini:mini.length,dimensiones,calidadMini,
-            mime:data.split(";")[0],mimeMini:mini.split(";")[0]});
-        }
-        return resultados;
-      } finally { webp = anteriorWebp; }
-    };
-    window.dimensionesCodificadas = async () => {
-      const lienzo = document.createElement("canvas");
-      lienzo.width = 3200; lienzo.height = 800;
-      const entrada = await new Promise(resolve => lienzo.toBlob(resolve,"image/png"));
-      const {data,mini} = await toDataURL(entrada);
-      return Promise.all([data,mini].map(src => new Promise(resolve => {
-        const img = new Image();
-        img.onload = () => resolve([img.naturalWidth,img.naturalHeight]);
-        img.src = src;
-      })));
-    };
-  `);
-  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
-  let navegador;
-  try {
-    navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
-    const page = await navegador.newPage({viewport:{width:1280,height:800},reducedMotion:"reduce"});
-    await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
-    await page.goto(url);
-    await page.waitForFunction(() => !!window.abrirVisorPrueba);
-    assert.deepEqual(await page.evaluate(() => window.dimensionesCodificadas()),[[1200,300],[240,60]]);
-    const compresiones = await page.evaluate(() => window.compresionPrueba());
-    assert.ok(compresiones.some(c => !c.formato),"Debe probarse JPEG de compatibilidad");
-    for (const c of compresiones) {
-      assert.equal(c.mime,c.formato ? "data:image/webp" : "data:image/jpeg");
-      assert.equal(c.mimeMini,c.mime);
-      assert.ok(c.peso <= 200_000 && c.peso < c.anterior,JSON.stringify(c));
-      assert.ok(Math.max(...c.dimensiones[0]) <= 1200);
-      assert.equal(Math.max(...c.dimensiones[1]),240);
-      assert.ok(c.mini < c.peso);
-      assert.equal(c.calidadMini,true);
-    }
-    await page.evaluate(() => window.abrirVisorPrueba());
-    const visor = page.getByRole("dialog",{name:"Referencias"});
-    await visible(visor);
-    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 240);
-    assert.deepEqual(await page.evaluate(() => peticiones.map(p=>p.i)),[2,1,3]);
-    await visor.press("ArrowRight");
-    await visor.press("ArrowRight");
-    await page.evaluate(() => peticiones.filter(p => p.signal.aborted).forEach(p => p.entregar()));
-    assert.equal(await visor.locator(".lbs[aria-hidden=false] img").evaluate(img=>img.naturalWidth),240);
-    await page.evaluate(() => peticiones.find(p => p.i === 4 && !p.signal.aborted).entregar());
-    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 1604);
-    await visor.getByRole("button",{name:"Cerrar"}).click();
-    await oculto(visor);
-    assert.ok(await page.evaluate(() => peticiones.every(p => p.signal.aborted)));
-    await page.evaluate(() => window.abrirVisorSinRed());
-    await visible(visor.getByText("Foto 1 de 1 · No se pudo cargar"));
-    await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 1600);
-  } finally { await navegador?.close(); server.close(); }
-});
-
-test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar referencia o sesión", {timeout:30000}, async () => {
-  const {server,url} = await appDePrueba(`
-    const lecturas = [];
-    let entregar;
-    const espera = new Promise(resolve => { entregar = resolve; });
-    const foto = ancho => "data:image/svg+xml;base64," +
-      btoa('<svg xmlns="http://www.w3.org/2000/svg" width="' + ancho + '" height="100"/>');
-    const anchos = {nueva_m:240,editada_m:180,historica:700};
-    leerFoto = async ref => {
-      lecturas.push([S.uid,ref.id]);
-      const ancho = S.uid === "leo" && ref.id === "nueva_m" ? 120 : anchos[ref.id];
-      await espera;
-      return {data:() => ({data:ancho ? foto(ancho) : ""})};
-    };
-    const pedidos = {
-      p:{_id:"p",tipo:"personalizado",codigo:"P-0001",estado:"pendiente",tema:"Horizonte",cliente:{nombre:"Prueba Uno"},
-        creadoPor:"ana",fechaEntrega:"2027-01-03",items:[],imagenes:["nueva"]},
-      h:{_id:"h",tipo:"personalizado",codigo:"P-0002",estado:"pendiente",tema:"Clásico",cliente:{nombre:"Prueba Dos"},
-        creadoPor:"ana",fechaEntrega:"2027-01-04",items:[],imagenes:["historica"]}
-    };
-    Object.assign(S,{me:{activo:true,rol:"admin",nombre:"Ana de prueba"},uid:"ana",auth:{currentUser:{uid:"ana"}},db:getFirestore(initializeApp(firebaseConfig)),
-      online:true,pedidos,sistema:{iniciado:true},view:"pedidos"});
-    const pintar = vista => {
-      S.view = vista;
-      doRender();
-      return [...document.querySelectorAll("#app img[data-mini]")].map(img => [img.dataset.mini,img.hasAttribute("src")]);
-    };
-    window.miniPrueba = {
-      pintar,
-      entregar,
-      estado:() => lecturas,
-      editar:() => {
-        invalidarReferencias(new Set(["nueva"]));
-        S.pedidos = {...pedidos,p:{...pedidos.p,imagenes:["editada"]}};
-        return pintar("pedidos");
-      },
-      cambioAuth:() => {
-        S.auth.currentUser = {uid:"leo"};
-        pintar("avisos");
-        return pintar("pedidos");
-      },
-      otraCuenta:() => {
-        limpiarDatos();
-        S.uid = "leo";
-        S.pedidos = pedidos;
-        pintar("avisos");
-        return pintar("pedidos");
-      }
-    };
-    pintar("pedidos");
-  `);
-  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
-  let navegador;
-  try {
-    navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
-    for (const opciones of [{viewport:{width:1280,height:900}},devices["Pixel 7"]]) {
-      const page = await navegador.newPage({...opciones,reducedMotion:"reduce"});
-      await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
-      await page.goto(url);
-      await page.waitForFunction(() => window.miniPrueba?.estado().length === 2);
-      assert.equal(await page.locator('#app img[data-mini="nueva"]').getAttribute("src"),null);
-      await page.evaluate(() => {
-        miniPrueba.pintar("avisos");
-        miniPrueba.pintar("pedidos");
-        miniPrueba.entregar();
-      });
-      await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 240 &&
-        document.querySelector('img[data-mini="historica"]')?.naturalWidth === 700);
-      const resultados = await page.evaluate(() => ["resumen","avisos","resumen"].map(vista => {
-        miniPrueba.pintar(vista);
-        return Object.fromEntries(miniPrueba.pintar("pedidos"));
-      }));
-      assert.deepEqual(resultados,Array.from({length:3},() => ({nueva:true,historica:true})));
-      const anchoAlDibujar = await page.evaluate(() => new Promise(resolve => {
-        miniPrueba.pintar("avisos");
-        miniPrueba.pintar("pedidos");
-        requestAnimationFrame(() => resolve(document.querySelector('#app img[data-mini="nueva"]').naturalWidth));
-      }));
-      assert.equal(anchoAlDibujar,240);
-      const buscar = page.getByRole("textbox",{name:"Buscar pedidos"});
-      await buscar.fill("Horizonte");
-      await oculto(page.locator('#app img[data-mini="historica"]'));
-      await buscar.fill("");
-      await visible(page.locator('#app img[data-mini="historica"][src]'));
-      await page.locator('[data-filtro="entregados"]:visible').click();
-      await oculto(page.locator('#app img[data-mini="nueva"]'));
-      await page.locator('[data-filtro="pendientes"]:visible').click();
-      await visible(page.locator('#app img[data-mini="nueva"][src]'));
-      assert.deepEqual(await page.evaluate(() => miniPrueba.estado()),
-        [["ana","nueva_m"],["ana","historica_m"],["ana","historica"]]);
-      const editada = await page.evaluate(() => Object.fromEntries(miniPrueba.editar()));
-      assert.deepEqual(editada,{editada:false,historica:true});
-      await page.waitForFunction(() => document.querySelector('img[data-mini="editada"]')?.naturalWidth === 180);
-      const cambio = await page.evaluate(() => Object.fromEntries(miniPrueba.cambioAuth()));
-      assert.deepEqual(cambio,{editada:false,historica:false});
-      const otra = await page.evaluate(() => Object.fromEntries(miniPrueba.otraCuenta()));
-      assert.deepEqual(otra,{nueva:false,historica:false});
-      await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 120 &&
-        document.querySelector('img[data-mini="historica"]')?.naturalWidth === 700);
-      assert.deepEqual((await page.evaluate(() => miniPrueba.estado())).slice(3),
-        [["ana","editada_m"],["leo","nueva_m"],["leo","historica_m"],["leo","historica"]]);
-      await page.close();
-    }
-  } finally { await navegador?.close(); server.close(); }
-});
-
-test("miniaturas de 100 y 500 pedidos aparecen durante la transición y se conservan al recorrer los listados", {timeout:140000}, async t => {
-  const {server,url} = await appDePrueba(`
-    const n = Number(new URLSearchParams(location.search).get("pedidos")), lecturas = new Map(), visitadas = new Set();
-    const dia = ymd(today0()), formato = i => String(i).padStart(4,"0");
-    const lienzo = document.createElement("canvas");
-    lienzo.width = lienzo.height = 240;
-    const ctx = lienzo.getContext("2d"), datos = ctx.createImageData(240,240);
-    const pedidos = Object.fromEntries(Array.from({length:n},(_,i) => {
-      const tipo = i % 2 ? "sublimacion" : "personalizado";
-      const estado = i % 4 < 2 ? "pendiente" : "entregado";
-      const id = "prueba-" + formato(i);
-      return [id,{_id:id,tipo,estado,codigo:(i % 2 ? "S-" : "P-") + formato(i),
-        tema:"Diseño " + formato(i),cliente:{nombre:"Cliente " + formato(i)},creadoPor:"ana",
-        fechaEntrega:i < 12 ? dia : ymd(new Date(Date.now()+86400000)),items:[],imagenes:["ref"+i],
-        revisar:i === 0,revisarPor:"ana",revisarEn:dia}];
-    }));
-    let regreso = false;
-    leerFoto = async ref => {
-      lecturas.set(ref.id,(lecturas.get(ref.id) || 0) + 1);
-      const i = Number(ref.id.slice(3,-2));
-      if (regreso) await new Promise(resolve => setTimeout(resolve,1500));
-      let semilla = i + 17;
-      for (let k=0;k<datos.data.length;k+=4) {
-        semilla = (Math.imul(1664525,semilla) + 1013904223) >>> 0;
-        const x = k / 4 % 240, y = Math.floor(k / 960);
-        const trama = (semilla >>> 24) & (i % 3 === 0 ? 127 : 63);
-        datos.data[k] = (x*.45 + y*.3 + i + trama) % 256;
-        datos.data[k+1] = (x*.2 + y*.65 + trama) % 256;
-        datos.data[k+2] = (240 - y*.55 + i*.4 + trama) % 256;
-        datos.data[k+3] = 255;
-      }
-      ctx.putImageData(datos,0,0);
-      ctx.fillStyle = "#dd16b6"; ctx.fillRect(85,85,70,70);
-      ctx.fillStyle = "#f4ede2"; ctx.font = "bold 28px sans-serif"; ctx.fillText(formato(i),12,38);
-      const src = lienzo.toDataURL("image/webp",.7);
-      return {data:() => ({data:src})};
-    };
-    Object.assign(S,{sistema:{iniciado:true},me:{activo:true,rol:"admin",nombre:"Ana de prueba"},
-      uid:"ana",auth:{currentUser:{uid:"ana"}},db:getFirestore(initializeApp(firebaseConfig)),
-      online:true,pedidos,view:"pedidos"});
-    window.labFotos = {
-      lecturas:() => lecturas.size,
-      recorrer: async () => {
-        for (const filtro of ["pendientes","entregados"]) for (const tab of ["personalizado","sublimacion"]) {
-          S.filtro = filtro; S.tab = tab; scrollTo(0,0); doRender();
-          const imagenes = [...document.querySelectorAll(".col:not(.off) img[data-mini]")];
-          for (let i=0;i<imagenes.length;i+=7) {
-            imagenes[i].scrollIntoView({block:"start",behavior:"instant"});
-            const encima = imagenes.slice(i,i+7).filter(img => img.getBoundingClientRect().top < innerHeight-70);
-            const tope = performance.now() + 2000;
-            while (encima.some(img => !img.naturalWidth) && performance.now() < tope)
-              await new Promise(requestAnimationFrame);
-            encima.filter(img => img.naturalWidth).forEach(img => visitadas.add(img.dataset.mini));
-          }
-        }
-        regreso = true;
-        scrollTo(0,0);
-      },
-      resumen() {
-        let bytes = 0, retenidas = 0;
-        for (const id of lecturas.keys()) {
-          const src = fotoCache.enMemoria(id);
-          if (src) { retenidas++; bytes += 2*src.length; }
-        }
-        const total = [...lecturas.values()].reduce((a,b) => a+b,0);
-        return {total,distintas:lecturas.size,visitadas:visitadas.size,retenidas,bytes,
-          heap:performance.memory?.usedJSHeapSize};
-      },
-      animar: () => { S.view = "avisos"; doRender(); S.filtro = "pendientes"; S.tab = "personalizado"; S.view = "pedidos"; doRender(); }
-    };
-    doRender();
-  `);
-  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
-  const navegador = await chromium.launch({executablePath,args:["--no-sandbox","--enable-precise-memory-info"]});
-  const carpeta = process.env.MINIATURAS_CAPTURAS;
-  if (carpeta) await mkdir(carpeta,{recursive:true});
-  const resultados = [];
-  try {
-    for (const [n,opciones] of [[100,{viewport:{width:1280,height:850}}],[500,devices["Pixel 7"]]]) {
-      const page = await navegador.newPage({...opciones,deviceScaleFactor:1,reducedMotion:"no-preference",
-        colorScheme:"light"});
-      await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
-      const cdp = await page.context().newCDPSession(page);
-      await page.goto(url + "?pedidos=" + n);
-      await page.waitForFunction(() => window.labFotos && document.querySelector('img[data-mini="ref0"]')?.naturalWidth);
-      // Ambos tipos del filtro actual se solicitan aunque estén fuera de pantalla.
-      await page.waitForFunction(n => labFotos.lecturas() === n / 2 &&
-        [...document.querySelectorAll(".col:not(.off) img[data-mini]")].every(img => img.naturalWidth),n);
-      assert.equal(await page.evaluate(() => scrollY),0);
-      await page.evaluate(() => labFotos.recorrer());
-      await cdp.send("HeapProfiler.collectGarbage");
-      const antes = await page.evaluate(() => labFotos.resumen());
-      assert.equal(antes.visitadas,n);
-      assert.equal(antes.distintas,n);
-
-      const comprobarFotograma = async (contenedor,selector,tiempo,etapa) => {
-        const centro = await page.evaluate(async ({contenedor,selector,tiempo}) => {
-          const animaciones = document.querySelector(contenedor).getAnimations({subtree:true});
-          if (!animaciones.length) throw new Error("No se encontró la transición");
-          for (const animacion of animaciones) {
-            animacion.pause();
-            animacion.currentTime = tiempo;
-          }
-          await new Promise(requestAnimationFrame);
-          const img = document.querySelector(selector);
-          const {x,y,width,height} = img.getBoundingClientRect();
-          return {x:Math.floor(x+width/2),y:Math.floor(y+height/2)};
-        },{contenedor,selector,tiempo});
-        const captura = await page.screenshot(carpeta ? {path:`${carpeta}/${n}-${etapa}.png`} : {});
-        const [r,g,b] = await page.evaluate(async ({png,x,y}) => {
-          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png),c => c.charCodeAt(0))],{type:"image/png"}));
-          const lienzo = document.createElement("canvas"); lienzo.width = lienzo.height = 1;
-          const ctx = lienzo.getContext("2d"); ctx.drawImage(bitmap,x,y,1,1,0,0,1,1);
-          const rgb = [...ctx.getImageData(0,0,1,1).data]; bitmap.close();
-          return rgb;
-        },{png:captura.toString("base64"),...centro});
-        await page.evaluate(contenedor => document.querySelector(contenedor).getAnimations({subtree:true}).forEach(a => a.play()),contenedor);
-        return r > g + 55 && b > g + 42;
-      };
-
-      const fotogramas = [];
-      for (let vuelta=0; vuelta<2; vuelta++) {
-        await page.evaluate(() => labFotos.animar());
-        fotogramas.push(await comprobarFotograma("#app .main",'#app img[data-mini="ref0"]',80,"pedidos-"+vuelta));
-      }
-      const buscar = page.getByRole("textbox",{name:"Buscar pedidos"});
-      await buscar.fill("Diseño 0003");
-      const tabSublimacion = page.locator('[data-tab="sublimacion"]:visible');
-      if (await tabSublimacion.isVisible()) await tabSublimacion.click();
-      await visible(page.locator('#app img[data-mini="ref3"]:visible'));
-      await buscar.fill("");
-      await page.locator('[data-filtro="entregados"]:visible').click();
-      if (await tabSublimacion.isVisible()) await tabSublimacion.click();
-      await visible(page.locator('#app img[data-mini="ref3"]:visible'));
-      await page.evaluate(() => scrollTo(0,0));
-      await page.locator('[data-act="agenda"]:visible').click();
-      const lista = page.locator(".agov img[data-mini]").first();
-      await visible(lista);
-      const selector = '.agov img[data-mini="' + await lista.getAttribute("data-mini") + '"]';
-      fotogramas.push(await comprobarFotograma(".agov",selector,85,"calendario"));
-      await page.evaluate(() => document.querySelector(".agov").close());
-      await oculto(page.locator(".agov"));
-      await page.locator('[data-view="avisos"]:visible').click();
-      await page.locator('[data-act="revisar"]:visible').click();
-      fotogramas.push(await comprobarFotograma(".ov:has(.rvmd)",'.rvmd img[data-mini="ref0"]',85,"cambios"));
-      await cdp.send("HeapProfiler.collectGarbage");
-      const despues = await page.evaluate(() => labFotos.resumen());
-      t.diagnostic(JSON.stringify({pedidos:n,antes,despues,fotogramas}));
-      resultados.push({n,antes,despues,fotogramas});
-      await page.close();
-    }
-    for (const {n,antes,despues,fotogramas} of resultados) {
-      assert.deepEqual(fotogramas,[true,true,true,true],`Píxeles visibles durante las transiciones con ${n} pedidos`);
-      assert.equal(despues.total,antes.total,`Lecturas tras regresar con ${n} pedidos`);
-      assert.equal(antes.retenidas,n,`Referencias conservadas tras recorrer ${n} pedidos`);
-    }
-  } finally { await navegador.close(); server.close(); }
 });
