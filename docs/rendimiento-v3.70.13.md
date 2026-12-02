@@ -91,6 +91,7 @@ La muestra interactiva no fuerza el guardado de la copia local ni pulsa acciones
 - 61 pruebas unitarias, incluidas reconciliación push y permisos, snapshots parciales y confirmación de metadatos, copia de arranque, sesión larga, generaciones de caché, prioridad y liberación de referencias, y navegación durante un retroceso del historial.
 - 18 pruebas de reglas y transacciones en los emuladores de Auth y Firestore, y verificación de la entrada de Cloud Functions con el proyecto `demo-pedidos-codex`.
 - Ocho pruebas de Chromium con escritorio y perfil móvil, incluidas sesión y suspensión simulada, pérdida y recuperación de Internet, pedidos offline y borradores, roles, aislamiento y revocación, numeración, pagos, pedidos de 100 partidas, PNG, recorte, HEIC y actualización PWA con IndexedDB. La prueba del visor comprueba miniatura provisional, resolución de 1.600/240 px, cambios rápidos, cierre y reconexión. FCM y determinados eventos de ciclo de vida se simularon. [PR y GitHub Actions](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/21/checks)
+- Dos ejecuciones remotas quedaron en la instalación de Chromium antes de las pruebas de navegador. El workflow aprovecha Google Chrome preinstalado en el runner de GitHub y conserva la instalación de Playwright como alternativa en runners sin ese ejecutable.
 
 ## Validación física antes de publicar
 
