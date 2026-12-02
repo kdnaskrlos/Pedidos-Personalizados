@@ -2,7 +2,7 @@
 
 ## 2026-12-02 · Candidata v3.70.15
 
-- Auditoría de arranque con CPU y red limitadas, cinco repeticiones por escenario y datos ficticios. El trabajo inicial usa la copia autorizada antes de procesar los snapshots. Se reutilizan cálculos por fecha y Ajustes ofrece un diagnóstico copiable sin información de clientes. Caché `pedidos-v193`. [Auditoría](rendimiento-v3.70.15.md)
+- Auditoría de arranque con CPU y red limitadas, cinco repeticiones por escenario y datos ficticios. Auth empieza a restaurar la sesión mientras carga Firestore. Se aprovecha el tiempo ocioso para preparar la copia local y se reutilizan cálculos por fecha. Ajustes ofrece un diagnóstico copiable sin información de clientes. Caché `pedidos-v193`. [Auditoría](rendimiento-v3.70.15.md)
 - Se formalizaron las responsabilidades de ChatGPT, Codex y el propietario. [AGENTS.md](../AGENTS.md)
 
 ## 2026-12-02 · v3.70.14 publicada

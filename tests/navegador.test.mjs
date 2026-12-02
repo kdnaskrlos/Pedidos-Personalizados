@@ -66,6 +66,15 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
         // No se abre config.js del repositorio.
         res.setHeader("Content-Type",mime.js);
         data = "export const firebaseConfig = " + JSON.stringify({projectId,apiKey:"demo-key",appId:"1:123:web:synthetic",authDomain:"127.0.0.1"});
+      } else if (path === "/sesion-arranque.mjs") {
+        res.setHeader("Content-Type",mime.mjs);
+        data = (await readFile(new URL("sesion-arranque.mjs",root),"utf8")).replaceAll(firebaseCdn,"/sdk/")
+          .replace("import {getAuth}","import {connectAuthEmulator,getAuth as sdkAuth}")
+          + `\nfunction getAuth(app) {
+            const instancia = sdkAuth(app);
+            connectAuthEmulator(instancia,${JSON.stringify("http://" + auth)},{disableWarnings:true});
+            return instancia;
+          }\n`;
       } else if (path === "/push-config.mjs") {
         // El registro FCM real se verifica por separado de los emuladores.
         res.setHeader("Content-Type",mime.mjs);

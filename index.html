@@ -15,6 +15,7 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
+<script type="module" async src="./sesion-arranque.mjs"></script>
 <style>html,body{background:#fff;margin:0}html[data-theme="dark"],html[data-theme="dark"] body{background:#0e1319}</style>
 <script>try{const t=localStorage.getItem("cs-tema");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
@@ -1242,6 +1243,7 @@ html,body{overflow-x:clip}
 
 <script type="module">
 import { firebaseConfig } from "./config.js";
+import { sesionInicial } from "./sesion-arranque.mjs";
 import { entregasPorFecha, fechasDelMes } from "./calendario.mjs";
 import { crearCacheFotos } from "./fotos-cache.mjs";
 import { esHeif, cargarHeif, FORMATOS_FOTO } from "./heic.mjs";
@@ -1555,9 +1557,10 @@ const autorAviso = () => ({uid:S.uid,en:serverTimestamp()});
 try { history.scrollRestoration = "manual"; } catch(e) {}
 function boot(){
   marcarArranque("Módulos listos");
-  if (!firebaseConfig || !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("PEGA")) return gateMsg("lock", "Falta conectar Firebase", "Abre el archivo config.js del repositorio y pega los datos de tu proyecto de Firebase. Los pasos están en GUIA.md.");
-  S.app = initializeApp(firebaseConfig);
-  S.auth = getAuth(S.app);
+  if (!sesionInicial) return gateMsg("lock", "Falta conectar Firebase", "Abre el archivo config.js del repositorio y pega los datos de tu proyecto de Firebase. Los pasos están en GUIA.md.");
+  tiemposArranque["Inicio de restauración Auth"] = sesionInicial.inicio;
+  S.app = sesionInicial.app;
+  S.auth = sesionInicial.auth;
   try { S.db = initializeFirestore(S.app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})}); }
   catch(e) { S.db = getFirestore(S.app); }
   marcarArranque("Configuración local de Firestore iniciada");
@@ -1572,11 +1575,14 @@ function boot(){
     S.view = "resumen"; S.viewPushed = false; S.q = ""; S.filtro = "pendientes";
     if (uid && cop?.uid === uid) {
       Object.assign(S, {sistema:cop.sistema, me:cop.me, cfgRaw:cop.cfgRaw || null, usuarios:cop.usuarios || {}, anuncios:cop.anuncios || {}, pedidos:cop.pedidos || {}, resp:cop.resp || null, cache:true});
-      if (S.me.activo) migrarBorradorLocal();
+      if (S.me.activo) {
+        migrarBorradorLocal();
+        startData(true);
+        actualizarPendientes();
+      }
     } else borrarArranque();
     if (uid) startMe();
     route();
-    if (uid && cop?.uid === uid && S.me?.activo) arrancarDatosConCopia(uid);
   });
   addEventListener("online", () => { S.online = true; pushPedidos.evento("reconexion",{etapa:"conexion"}); render(); loadFotos($("#app")); NAV.stack.forEach(loadFotos); sincronizarPendientes(); pushPedidos.renovar(); });
   document.addEventListener("visibilitychange", () => {
@@ -1608,22 +1614,6 @@ function boot(){
     });
   }
   setInterval(() => { const d = ymd(new Date()); if (d !== S._day) { S._day = d; render(); } }, 60000); S._day = ymd(new Date());
-}
-function arrancarDatosConCopia(uid){
-  const gen = S.gen;
-  let marco, siguiente;
-  const iniciar = () => {
-    clearTimeout(plazo);
-    cancelAnimationFrame(marco);
-    cancelAnimationFrame(siguiente);
-    if (gen !== S.gen || uid !== S.uid || S.auth.currentUser?.uid !== uid || !S.me?.activo) return;
-    startData(true);
-    actualizarPendientes();
-  };
-  // Da una oportunidad de pintar la copia autorizada antes de procesar
-  // los snapshots iniciales. El plazo cubre pestañas con fotogramas suspendidos.
-  const plazo = setTimeout(iniciar,120);
-  marco = requestAnimationFrame(() => { siguiente = requestAnimationFrame(iniciar); });
 }
 // Si hay una versión nueva, se instala sola y la app se recarga sin avisar cuando no estás en medio de algo
 function actualizacionSilenciosa(){
@@ -3012,7 +3002,7 @@ function bindMain(){
 function abrirDiagnosticoArranque(){
   const conexion = S.online ? "En línea al consultar" : "Sin conexión al consultar";
   const lineas = [`Pedidos ${VERSION}`, conexion,
-    ...Object.entries(tiemposArranque).map(([etapa,ms]) => `${etapa} · ${ms} ms`)];
+    ...Object.entries(tiemposArranque).sort((a,b) => a[1] - b[1]).map(([etapa,ms]) => `${etapa} · ${ms} ms`)];
   const ov = modal(`<div class="mh"><h2>Diagnóstico de arranque</h2><button class="ib" data-close aria-label="Cerrar">${I("x")}</button></div>
     <div class="mb"><textarea class="inp" aria-label="Tiempos de arranque" rows="9" readonly>${esc(lineas.join("\n"))}</textarea></div>
     <div class="mf"><button type="button" class="btn" data-copiar>Copiar diagnóstico</button></div>`);

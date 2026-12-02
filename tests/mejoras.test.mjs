@@ -270,32 +270,25 @@ test("prepara la copia en tiempo ocioso y la valida contra la sesión y el valor
   assert.equal(preparar()("leo"),null);
 });
 
-test("da un fotograma al arranque con copia y cancela el trabajo de otra sesión", async () => {
+test("la fase inicial crea una sola instancia de Auth con la configuración de la app", async () => {
   const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
-  const fuente = html.slice(html.indexOf("function arrancarDatosConCopia"),html.indexOf("// Si hay una versión nueva"));
-  const S = {uid:"ana",gen:1,me:{activo:true},auth:{currentUser:{uid:"ana"}}}, frames = new Map(), plazos = new Map(), eventos = [];
-  let id = 0;
-  const inicio = runInNewContext(fuente + "\narrancarDatosConCopia",{
-    S,setTimeout:f=>{ plazos.set(++id,f); return id; },clearTimeout:i=>plazos.delete(i),
-    requestAnimationFrame:f=>{ frames.set(++id,f); return id; },cancelAnimationFrame:i=>frames.delete(i),
-    startData:keep=>{ eventos.push(keep); S.gen++; },actualizarPendientes:()=>eventos.push("cola")
+  const worker = await readFile(new URL("../sw.js",import.meta.url),"utf8");
+  const modulo = await readFile(new URL("../sesion-arranque.mjs",import.meta.url),"utf8");
+  assert.match(html,/<script type="module" async src="\.\/sesion-arranque\.mjs">/);
+  assert.match(html,/import \{ sesionInicial \} from "\.\/sesion-arranque\.mjs"/);
+  assert.ok(worker.includes('"./sesion-arranque.mjs"'));
+  const codigo = modulo.replace(/^import .*$/gm,"").replace("export const","const") + "\nsesionInicial";
+  const llamadas = [], app = {}, auth = {};
+  const contexto = firebaseConfig => ({firebaseConfig,performance:{now:()=>15},
+    initializeApp:cfg=>{ llamadas.push(cfg.apiKey); return app; },
+    getAuth:activa=>{ assert.equal(activa,app); llamadas.push("auth"); return auth; }
   });
-  const correr = cola => { const [i,f] = [...cola][0]; cola.delete(i); f(); };
-  inicio("ana");
-  correr(frames);
-  assert.equal(eventos.length,0);
-  correr(frames);
-  assert.deepEqual(eventos,[true,"cola"]);
-  assert.equal(plazos.size,0);
-  inicio("ana");
-  S.gen++;
-  correr(plazos);
-  assert.equal(eventos.length,2);
-  assert.equal(frames.size,0);
-  inicio("ana");
-  correr(plazos);
-  assert.deepEqual(eventos,[true,"cola",true,"cola"]);
-  assert.equal(frames.size,0);
+  assert.equal(runInNewContext(codigo,contexto({apiKey:"PEGA-TU-CLAVE"})),null);
+  assert.deepEqual(llamadas,[]);
+  const sesion = runInNewContext(codigo,contexto({apiKey:"simulada"}));
+  assert.equal(sesion.auth,auth);
+  assert.equal(sesion.inicio,15);
+  assert.deepEqual(llamadas,["simulada","auth"]);
 });
 
 test("las alertas calculan una sola vez cada fecha con los mismos límites", async () => {
