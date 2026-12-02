@@ -20,7 +20,11 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
   function continuar() {
     while (activas < concurrencia && cola.length) {
       cola.sort((a,b) => a.prioridad - b.prioridad);
-      const tarea = cola.shift();
+      const tarea = cola[0];
+      // Deja un hueco libre para una referencia que el usuario abra,
+      // aunque las miniaturas visibles ya estén llegando de Firestore.
+      if (tarea.prioridad >= 2 && concurrencia > 1 && activas === concurrencia - 1) return;
+      cola.shift();
       if (tarea.generacion !== generacion || !tarea.senales.some(s => !s?.aborted)) {
         if (pendientes.get(tarea.clave) === tarea) pendientes.delete(tarea.clave);
         tarea.reject(cancelado());

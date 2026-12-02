@@ -226,3 +226,21 @@ test("los snapshots incrementales conservan el primer estado válido y alinean t
   notificar([editado],[{type:"removed",doc:a}]);
   assert.deepEqual(Object.keys(S.pedidos),["b"]);
 });
+
+test("una miniatura en espera deja capacidad para abrir el original", async () => {
+  const {crearCacheFotos} = await import("../fotos-cache.mjs");
+  const activas = new Map();
+  const fotos = crearCacheFotos(id => new Promise(resolve => activas.set(id,resolve)));
+  const esperar = () => new Promise(resolve => setImmediate(resolve));
+  const minis = [0,1,2,3].map(i => fotos.obtener("mini" + i));
+  await esperar();
+  assert.deepEqual([...activas.keys()],["mini0","mini1","mini2"]);
+  const original = fotos.obtener("original",{prioridad:0});
+  await esperar();
+  assert.deepEqual([...activas.keys()],["mini0","mini1","mini2","original"]);
+  for (const [id,resolve] of activas) resolve(id);
+  assert.equal(await original,"original");
+  await esperar();
+  activas.get("mini3")("mini3");
+  assert.deepEqual(await Promise.all(minis),["mini0","mini1","mini2","mini3"]);
+});
