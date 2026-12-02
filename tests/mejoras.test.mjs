@@ -238,13 +238,16 @@ test("una miniatura en espera deja capacidad para abrir el original", async () =
   const esperar = () => new Promise(resolve => setImmediate(resolve));
   const minis = [0,1,2,3].map(i => fotos.obtener("mini" + i));
   await esperar();
-  assert.deepEqual([...activas.keys()],["mini0","mini1","mini2"]);
+  assert.deepEqual([...activas.keys()],["mini0","mini1"]);
   const original = fotos.obtener("original",{prioridad:0});
+  const vecina = fotos.obtener("vecina",{prioridad:1});
   await esperar();
-  assert.deepEqual([...activas.keys()],["mini0","mini1","mini2","original"]);
+  assert.deepEqual([...activas.keys()],["mini0","mini1","original","vecina"]);
   for (const [id,resolve] of activas) resolve(id);
   assert.equal(await original,"original");
+  assert.equal(await vecina,"vecina");
   await esperar();
+  activas.get("mini2")("mini2");
   activas.get("mini3")("mini3");
   assert.deepEqual(await Promise.all(minis),["mini0","mini1","mini2","mini3"]);
 });

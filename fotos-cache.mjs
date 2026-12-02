@@ -2,6 +2,7 @@ const cancelado = () => new DOMException("La referencia ya no se necesita","Abor
 
 export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256,concurrencia = 4} = {}) {
   const cache = new Map(), pendientes = new Map(), cola = [];
+  const maxMiniaturas = Math.max(1,concurrencia - 2);
   let bytes = 0, activas = 0, generacion = 0;
 
   function guardar(clave,valor) {
@@ -21,9 +22,9 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
     while (activas < concurrencia && cola.length) {
       cola.sort((a,b) => a.prioridad - b.prioridad);
       const tarea = cola[0];
-      // Deja un hueco libre para una referencia que el usuario abra,
-      // aunque las miniaturas visibles ya estén llegando de Firestore.
-      if (tarea.prioridad >= 2 && concurrencia > 1 && activas === concurrencia - 1) return;
+      // Reserva capacidad para abrir el original y anticipar la siguiente
+      // referencia aunque las miniaturas visibles ya se estén cargando.
+      if (tarea.prioridad >= 2 && activas >= maxMiniaturas) return;
       cola.shift();
       if (tarea.generacion !== generacion || !tarea.senales.some(s => !s?.aborted)) {
         if (pendientes.get(tarea.clave) === tarea) pendientes.delete(tarea.clave);
