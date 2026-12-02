@@ -609,6 +609,20 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await page.locator('.side [data-view="ajustes"]:visible').click();
     const ajustesNotificaciones = page.locator(".nt-panel");
     await comprobarAlcanceDeAjustes(page);
+    const diagnosticoAdmin = ajustesNotificaciones.getByText("Diagnóstico de notificaciones",{exact:true});
+    await visible(diagnosticoAdmin);
+    await page.evaluate(() => {
+      Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.visibilityState;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await diagnosticoAdmin.click();
+    await page.waitForFunction(() => {
+      const texto = document.querySelector("[data-nt-eventos]")?.value;
+      return texto?.includes("suspension") && texto.includes("reanudacion");
+    });
+    await diagnosticoAdmin.click();
     await page.setViewportSize({width:390,height:844});
     await visible(page.locator(".m-tabs"));
     await comprobarAlcanceDeAjustes(page);
@@ -621,6 +635,7 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await cel.locator('.side [data-act="cuenta"]:visible').click();
     await visible(cel.getByRole("heading",{name:"Mi cuenta"}));
     const cuentaNotificaciones = cel.locator(".nt-panel");
+    await visible(cuentaNotificaciones.getByText("Diagnóstico de notificaciones",{exact:true}));
     await cel.waitForFunction(() => !document.querySelector('[data-nt-tipo="ediciones"]').disabled);
     assert.equal(await cuentaNotificaciones.locator('[data-nt-tipo="nuevos"]').isChecked(),false);
     await cuentaNotificaciones.locator('[data-nt-tipo="estado"]').check();
@@ -1513,21 +1528,38 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
     const page = await navegador.newPage({...devices["Pixel 7"]});
     await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
+    await page.addInitScript(() => {
+      const abrir = indexedDB.open.bind(indexedDB);
+      indexedDB.open = (nombre,...args) => {
+        const solicitud = abrir(nombre,...args);
+        if (nombre === "pedidos-avisos") solicitud.addEventListener("success",() => { window.conexionAvisos = solicitud.result; });
+        return solicitud;
+      };
+    });
     await page.goto(url);
     await page.evaluate(async () => {
       const registro = {uid:"ana",id:crypto.randomUUID(),generacion:crypto.randomUUID(),habilitado:true,entrega:true};
       await globalThis.almacenAvisos.cambiar(() => registro);
-      await caches.open("pedidos-v188");
+      const {crearHistorialAvisos} = await import("/notificaciones-historial.mjs");
+      const historial = crearHistorialAvisos(globalThis.almacenAvisos,"v3.70.12");
+      await historial.anotar("suspension",{etapa:"sesion",uid:"secreto-ensayo"});
+      window.conexionAvisos.close();
+      if (!(await globalThis.almacenAvisos.leer()).habilitado) throw new Error("Se perdió la intención al reabrir IndexedDB.");
+      await caches.open("pedidos-v189");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
     });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller);
     publicarWorker();
-    await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update().then(() => {}));
+    await page.evaluate(async () => {
+      const cambio = new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));
+      await (await navigator.serviceWorker.getRegistration()).update();
+      await cambio;
+    });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v189") && !claves.includes("pedidos-v188");
+      return claves.includes("pedidos-v190") && !claves.includes("pedidos-v189");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1535,13 +1567,27 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     assert.equal(estado.uid,"ana");
     assert.equal(estado.habilitado,true);
     await page.evaluate(async () => {
-      const {panelNotificaciones} = await import("/notificaciones-ui.mjs");
-      document.querySelector("#app").innerHTML = panelNotificaciones({estado:"pendiente",preferencias:{},habilitado:true});
+      const {montarPanelNotificaciones} = await import("/notificaciones-ui.mjs");
+      const {crearHistorialAvisos} = await import("/notificaciones-historial.mjs");
+      const historial = crearHistorialAvisos(globalThis.almacenAvisos,"v3.70.12");
+      Object.defineProperty(navigator,"clipboard",{value:{writeText:async texto => { window.textoCopiado = texto; }}});
+      montarPanelNotificaciones(document.querySelector("#app"),{
+        estado:() => ({estado:"pendiente",preferencias:{},habilitado:true,permiso:"granted",registro:"pendiente"}),
+        historial:historial.leer
+      });
     });
     await visible(page.getByText("Pendiente de verificación",{exact:true}));
     assert.equal(await page.locator("[data-nt-dispositivo]").isChecked(),true);
     assert.equal(await page.locator("[data-nt-dispositivo]").isEnabled(),true);
     assert.equal(await page.locator("[data-nt-prueba]").isDisabled(),true);
+    await page.getByText("Diagnóstico de notificaciones",{exact:true}).click();
+    await page.waitForFunction(() => document.querySelector("[data-nt-eventos]").value.includes("worker-actualizado"));
+    await page.getByRole("button",{name:"Copiar historial"}).click();
+    await visible(page.getByText("Historial copiado.",{exact:true}));
+    const copia = await page.evaluate(() => window.textoCopiado);
+    assert.match(copia,/v3\.70\.12 · suspension/);
+    assert.match(copia,/v3\.70\.12 · worker-actualizado/);
+    assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();
     server.close();

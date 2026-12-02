@@ -1213,6 +1213,7 @@ import { entregasPorFecha, fechasDelMes } from "./calendario.mjs";
 import { esHeif, cargarHeif, FORMATOS_FOTO } from "./heic.mjs";
 import { enlaceChatCliente, dividirMensaje } from "./whatsapp.mjs";
 import { crearNotificaciones } from "./notificaciones.mjs";
+import { codigoSeguro as codigoSeguroAvisos } from "./notificaciones-historial.mjs";
 import { montarPanelNotificaciones } from "./notificaciones-ui.mjs";
 import { conectarListasNota } from "./notas.mjs";
 import { consecutivoDe, documentosFoto, registrarPedido, necesitaValidacionPago, confirmarEdicionGrande, versionPedido, pedidoCabe } from "./pedidos-sync.mjs";
@@ -1234,7 +1235,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.11";
+const VERSION = "v3.70.12";
 /* ================= Utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1443,6 +1444,7 @@ const preferenciaAvisos = uid => doc(S.db,"usuarios",uid,"preferencias","notific
 const vigenciaAvisos = 7 * 86400000;
 const dispositivoAvisos = (uid,id) => doc(S.db,"usuarios",uid,"dispositivos",id);
 const pushPedidos = crearNotificaciones({
+  version:VERSION,
   sesion:() => S.me?.activo && S.auth?.currentUser?.uid === S.uid ? {uid:S.uid} : null,
   app:() => S.app,
   datos:{
@@ -1529,24 +1531,30 @@ function boot(){
     if (uid) startMe();
     route();
   });
-  addEventListener("online", () => { S.online = true; render(); sincronizarPendientes(); pushPedidos.renovar(); });
+  addEventListener("online", () => { S.online = true; pushPedidos.evento("reconexion",{etapa:"conexion"}); render(); sincronizarPendientes(); pushPedidos.renovar(); });
   document.addEventListener("visibilitychange", () => {
+    pushPedidos.evento(document.visibilityState === "visible" ? "reanudacion" : "suspension");
     if (document.visibilityState === "visible") { actualizarPendientes(); sincronizarPendientes(); pushPedidos.renovar(); }
   });
-  addEventListener("pageshow", e => { if (e.persisted) pushPedidos.renovar(); });
+  addEventListener("focus",() => { if (document.visibilityState === "visible") pushPedidos.renovar(); });
+  addEventListener("pageshow", e => {
+    if (e.persisted) { pushPedidos.evento("reanudacion"); pushPedidos.renovar(); }
+  });
   navigator.permissions?.query({name:"notifications"}).then(permiso => {
     permiso.addEventListener("change",() => pushPedidos.renovar());
   }).catch(() => {});
   setInterval(() => { if (document.visibilityState === "visible") pushPedidos.renovar(); }, 60000);
   setInterval(() => sincronizarPendientes(), 30000);
-  addEventListener("offline", () => { S.online = false; render(); });
+  addEventListener("offline", () => { S.online = false; pushPedidos.evento("sin-conexion",{etapa:"conexion"}); render(); });
   addEventListener("beforeinstallprompt", e => { e.preventDefault(); S.installEvt = e; render(); });
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     actualizacionSilenciosa();
-    navigator.serviceWorker.addEventListener("controllerchange",() => pushPedidos.workerListo());
     navigator.serviceWorker.addEventListener("message",e => {
       if (e.source?.scriptURL !== new URL("./sw.js",location.href).href) return;
-      if (e.data?.tipo === "pedidos-renovar-avisos") pushPedidos.renovar(true);
+      if (e.data?.tipo === "pedidos-renovar-avisos") {
+        pushPedidos.evento("suscripcion-cambio",{etapa:"worker"});
+        pushPedidos.renovar(true);
+      }
       if (e.data?.tipo !== "pedidos-aviso" || !patronAviso.test(e.data.id) || !patronAviso.test(e.data.uid)) return;
       avisoPedido = {id:e.data.id,uid:e.data.uid};
       atenderAvisoPedido();
@@ -1560,16 +1568,22 @@ function actualizacionSilenciosa(){
   const ocupado = () => !!(F || document.querySelector(".ov,.md,.lbx") || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)));
   const recargar = () => { if (ocupado()) { pendiente = true; return; } location.reload(); };
   const habia = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (habia) recargar(); });
+  navigator.serviceWorker.addEventListener("controllerchange", async () => {
+    const anotado = pushPedidos.evento("worker-control",{etapa:"worker"});
+    if (habia) {
+      await Promise.race([anotado,new Promise(resolve => setTimeout(resolve,250))]);
+      recargar();
+    } else pushPedidos.workerListo();
+  });
   navigator.serviceWorker.register("sw.js").then(reg => {
-    const buscar = () => reg.update().catch(() => {});
+    const buscar = () => reg.update().catch(error => pushPedidos.evento("worker-error",{etapa:"worker",codigo:codigoSeguroAvisos(error)}));
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState !== "visible") return;
       if (pendiente) { pendiente = false; return recargar(); }
       buscar();
     });
     setInterval(buscar, 30 * 60000);
-  }).catch(() => {});
+  }).catch(error => pushPedidos.evento("worker-error",{etapa:"worker",codigo:codigoSeguroAvisos(error)}));
   setInterval(() => { if (pendiente && !ocupado()) location.reload(); }, 5000);
 }
 function route(){
@@ -1600,43 +1614,69 @@ function stopSubs(){
 }
 function startMe(){
   const uid = S.uid;
-  let invalidando, exigeServidor = false, observacion = 0, vigente = true;
+  let invalidando, exigeServidor = false, observacion = 0, vigente = true, perfilServidor = false;
   const desactivar = conservar => {
     observacion++;
     exigeServidor = true;
+    perfilServidor = false;
     invalidando = pushPedidos.invalidarSesion(uid,conservar);
     S.me = false;
     limpiarDatos();
     borrarArranque();
     route();
   };
-  const un = onSnapshot(doc(S.db, "usuarios/" + uid), { includeMetadataChanges: true }, async s => {
-    if (!vigente || uid !== S.uid || s.metadata.hasPendingWrites) return;
-    const perfil = s.exists() ? s.data() : null;
-    if (!perfil?.activo) {
-      if (!s.metadata.fromCache || perfil || S.me) desactivar(s.metadata.fromCache);
-      return;
-    }
-    if (s.metadata.fromCache && (!S.me || exigeServidor)) return;
-    if (invalidando) {
-      const pendiente = ++observacion;
-      await invalidando;
-      if (!vigente || uid !== S.uid || pendiente !== observacion) return;
-      invalidando = null;
-    }
-    exigeServidor = false;
-    const was = S.me;
-    S.me = perfil;
-    pushPedidos.cambiarSesion(uid,perfil.rol === "admin").then(() => pushPedidos.renovar());
-    if (!was || ["rol","soloAsignados","verPersonalizado","verSublimacion","bloquear","eliminar"].some(k => was[k] !== perfil[k])) {
-      limpiarDatos();
-      startData();
-    }
-    route();
-    actualizarPendientes();
-    sincronizarPendientes();
-  }, e => { console.warn(e); if (vigente && uid === S.uid) desactivar(e.code !== "permission-denied"); });
-  S.unsubs.push(() => { vigente = false; un(); });
+  let un, temporizador, demora = 1000, escucha = 0;
+  const transitorios = new Set(["unavailable","deadline-exceeded","aborted","internal","resource-exhausted"]);
+  const suscribir = () => {
+    if (!vigente || uid !== S.uid) return;
+    if (escucha && !navigator.onLine) { temporizador = setTimeout(suscribir,demora); return; }
+    const intento = ++escucha;
+    un = onSnapshot(doc(S.db, "usuarios/" + uid), { includeMetadataChanges: true }, async s => {
+      if (!vigente || uid !== S.uid || intento !== escucha || s.metadata.hasPendingWrites) return;
+      const perfil = s.exists() ? s.data() : null;
+      if (!perfil?.activo) {
+        if (!s.metadata.fromCache || perfil || S.me) desactivar(s.metadata.fromCache);
+        return;
+      }
+      if (s.metadata.fromCache && (!S.me || exigeServidor)) return;
+      if (invalidando) {
+        const pendiente = ++observacion;
+        await invalidando;
+        if (!vigente || uid !== S.uid || intento !== escucha || pendiente !== observacion) return;
+        invalidando = null;
+      }
+      if (!s.metadata.fromCache && !perfilServidor) {
+        demora = 1000;
+        perfilServidor = true;
+        pushPedidos.evento("perfil-confirmado",{etapa:"sesion"});
+      }
+      exigeServidor = false;
+      const was = S.me;
+      S.me = perfil;
+      pushPedidos.cambiarSesion(uid,perfil.rol === "admin").then(() => pushPedidos.renovar());
+      if (!was || ["rol","soloAsignados","verPersonalizado","verSublimacion","bloquear","eliminar"].some(k => was[k] !== perfil[k])) {
+        limpiarDatos();
+        startData();
+      }
+      route();
+      actualizarPendientes();
+      sincronizarPendientes();
+    }, e => {
+      console.warn(e);
+      if (vigente && uid === S.uid && intento === escucha) {
+        escucha++;
+        pushPedidos.evento("fallo",{etapa:"sesion",codigo:codigoSeguroAvisos(e)});
+        desactivar(true);
+        if (transitorios.has(e.code)) {
+          pushPedidos.evento("reintento-programado",{etapa:"sesion",espera:demora / 1000});
+          temporizador = setTimeout(suscribir,demora);
+          demora = Math.min(demora * 2,60000);
+        }
+      }
+    });
+  };
+  suscribir();
+  S.unsubs.push(() => { vigente = false; clearTimeout(temporizador); un?.(); });
 }
 function startData(keep){
   S.dataUnsubs.forEach(u => u());

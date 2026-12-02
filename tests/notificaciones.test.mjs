@@ -156,15 +156,18 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
     handlers[tipo]({...datos,waitUntil:p => { espera = p; }});
     await espera;
   };
-  runInNewContext(await readFile(new URL("../sw.js",import.meta.url),"utf8"),{self,location:url,URL,importScripts() {},
-    almacenAvisos:{leer:async () => intencion},caches:{open:async () => cache,keys:async () => ["pedidos-v188","pedidos-v189","pedidos-push-v1","libs-v1"],
+  runInNewContext(await readFile(new URL("../sw.js",import.meta.url),"utf8"),{self,location:url,URL,setTimeout,clearTimeout,importScripts() {},
+    almacenAvisos:{leer:async () => intencion},caches:{open:async () => cache,keys:async () => ["pedidos-v189","pedidos-v190","pedidos-push-v1","libs-v1"],
     delete:async clave => { borradas.push(clave); }}});
   const datos = {app:"pedidos",uid:"uid123",dispositivo:"id-1",evento:"e1",pedidoId:"p-1",titulo:"Actualizado",cuerpo:"Ana modificó un pedido."};
   await lanzar("push",{data:{json:() => ({data:datos})}});
   assert.equal(mostrados.length,0);
   vinculos.set(binding,{json:async () => ({uid:"uid123",id:"id-1"})});
   await lanzar("activate",{});
-  assert.deepEqual(borradas,["pedidos-v188"]);
+  assert.deepEqual(borradas,["pedidos-v189"]);
+  await lanzar("push",{data:{json:() => ({data:datos})}});
+  assert.equal(mostrados.length,0);
+  intencion = {uid:datos.uid,id:datos.dispositivo,habilitado:true,entrega:true};
   await Promise.all([lanzar("push",{data:{json:() => ({data:datos})}}),lanzar("push",{data:{json:() => ({data:datos})}})]);
   assert.equal(mostrados.length,1);
   await lanzar("notificationclick",{notification:{data:mostrados[0].opciones.data,close() {}}});
@@ -176,6 +179,7 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
   await lanzar("pushsubscriptionchange",{});
   assert.equal(mensajes.at(-1).tipo,"pedidos-renovar-avisos");
   vinculos.clear();
+  intencion = undefined;
   await lanzar("push",{data:{json:() => ({data:{...datos,evento:"e2"}})}});
   assert.equal(mostrados.length,1);
   intencion = {uid:datos.uid,id:datos.dispositivo,habilitado:true,entrega:true};
@@ -185,18 +189,29 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
   vinculos.set(binding,{json:async () => ({uid:datos.uid,id:datos.dispositivo})});
   await lanzar("push",{data:{json:() => ({data:{...datos,evento:"e4"}})}});
   assert.equal(mostrados.length,2);
+  intencion.habilitado = true;
+  const baja = new URL("./.pedidos-push/baja",url).href;
+  vinculos.set(baja,{json:async () => ({uid:datos.uid})});
+  await lanzar("push",{data:{json:() => ({data:{...datos,evento:"e5"}})}});
+  assert.equal(mostrados.length,2);
 });
+
+const historialReal = (await readFile(new URL("../notificaciones-historial.mjs",import.meta.url),"utf8"))
+  .replace(/^export /gm,"");
 
 const controlador = (await readFile(new URL("../notificaciones.mjs",import.meta.url),"utf8"))
   .replace(/^import "\.\/notificaciones-almacen.js";\n/m,"")
+  .replace(/^import \{codigoSeguro,crearHistorialAvisos\}.*\n/m,"")
   .replace(/^import .*$/m,'const claveVapid = "simulada", regionAvisos = "simulada";')
   .replace("import.meta.url",'"https://example.test/Pedidos/notificaciones.mjs"')
   .replace("export function crearNotificaciones","function crearNotificaciones");
 
 function dispositivoSimulado(id, servidor) {
-  let estado, arrendamiento;
+  let estado, arrendamiento, entradas = [], canalesActivos = false;
+  const canales = [];
   const idLocal = Buffer.from(id).toString("hex").padEnd(36,"0");
   const claveRemota = (uid,dispositivo) => uid + "/" + (dispositivo === idLocal ? id : dispositivo);
+  const local = new Map([["cs-dispositivo-avisos",idLocal]]);
   const vigilancias = new Map();
   let reloj = 0, usuario = "ana", token = id + "-token", intentos = 0, bajas = 0, escrituras = 0;
   const guardado = new Map();
@@ -217,9 +232,15 @@ function dispositivoSimulado(id, servidor) {
   const almacenAvisos = {
     leer:async () => structuredClone(estado),
     cambiar:async fn => structuredClone(estado = fn(estado)),
-    arrendar:async fn => structuredClone(arrendamiento = fn(arrendamiento))
+    arrendar:async fn => structuredClone(arrendamiento = fn(arrendamiento)),
+    agregarHistorial:async eventos => { entradas = [...entradas,...structuredClone(eventos)].slice(-100); },
+    leerHistorial:async () => structuredClone(entradas)
   };
-  const crear = runInNewContext(controlador + "\ncrearNotificaciones",{
+  const crear = runInNewContext(historialReal + "\n" + controlador + "\ncrearNotificaciones",{
+    BroadcastChannel:class {
+      constructor() { if (!canalesActivos) throw new Error("Canal desactivado en la prueba"); canales.push(this); }
+      postMessage() { for (const otro of canales) if (otro !== this) void otro.onmessage?.(); }
+    },
     URL,Response,crypto,almacenAvisos,
     setTimeout:(fn,ms) => {
       if (ms !== 20000) return setTimeout(fn,ms);
@@ -229,11 +250,13 @@ function dispositivoSimulado(id, servidor) {
     },
     clearTimeout:marca => typeof marca === "symbol" ? vigilancias.delete(marca) : clearTimeout(marca),
     isSecureContext:true,window:{Notification,PushManager:{},caches:{}},
-    Notification,navigator,caches:{open:async () => cache},localStorage:{getItem:() => idLocal},
+    Notification,navigator,caches:{open:async () => cache},localStorage:{getItem:k => local.get(k),setItem:(k,v) => local.set(k,v)},
     Date:{now:() => reloj}
   });
   const sesion = () => usuario ? {uid:usuario} : null;
   return {
+    usarCanal:() => { canalesActivos = true; },
+    emitirCanal:() => Promise.all(canales.map(canal => canal.onmessage?.())),
     id:idLocal,Notification,navigator,almacenAvisos,perderCache:() => guardado.clear(),
     legado:() => cache.put("https://example.test/Pedidos/.pedidos-push/dispositivo",new Response(JSON.stringify({uid:"ana",id:idLocal}))),
     avanzar: ms => {
@@ -247,7 +270,7 @@ function dispositivoSimulado(id, servidor) {
     cambiarToken: nuevo => { token = nuevo; }, cambiarUsuario: uid => { usuario = uid; },
     contadores: () => ({intentos,bajas,escrituras}),
     abrir:() => crear({
-      sesion,app:() => ({}),actualizar:() => {},
+      sesion,version:"v3.70.12",app:() => ({}),actualizar:() => {},
       cargarMessaging: async () => ({
         isSupported:async () => true, getMessaging:() => ({}), getToken:async () => {
           await suspender;
@@ -322,7 +345,7 @@ test("restaura la intención tras recargar, desconectarse y perder el registro r
   assert.equal(servidor.size,2);
 });
 
-test("desactivar sin conexión, revocar permiso y cerrar sesión impiden la recuperación", async () => {
+test("la baja y el cierre sin conexión son definitivos; el permiso revocado pausa los avisos", async () => {
   for (const accion of ["manual","permiso","sesion"]) {
     const servidor = new Map(), movil = dispositivoSimulado("movil",servidor);
     let app = movil.abrir();
@@ -334,7 +357,8 @@ test("desactivar sin conexión, revocar permiso y cerrar sesión impiden la recu
       movil.Notification.permission = "denied";
       await app.renovar();
       assert.equal(app.estado().estado,"bloqueado");
-      movil.Notification.permission = "granted";
+      assert.equal(app.estado().habilitado,true);
+      assert.equal((await movil.almacenAvisos.leer()).entrega,false);
     }
     if (accion === "sesion") {
       await app.cerrarSesion();
@@ -343,7 +367,12 @@ test("desactivar sin conexión, revocar permiso y cerrar sesión impiden la recu
     movil.navigator.onLine = true;
     app = movil.abrir();
     await app.cambiarSesion(accion === "sesion" ? "otra" : "ana",false);
-    assert.equal(app.estado().estado,"apagado");
+    assert.equal(app.estado().estado,accion === "permiso" ? "bloqueado" : "apagado");
+    if (accion === "permiso") {
+      movil.Notification.permission = "granted";
+      await app.renovar();
+      assert.equal(app.estado().estado,"activo");
+    }
     assert.equal(movil.contadores().escrituras,1);
   }
 });
@@ -609,4 +638,197 @@ test("una espera larga del SDK es visible y mantiene el bloqueo hasta que termin
   }
   assert.equal(primera.estado().estado,"activo");
   assert.equal(pc.contadores().intentos,1);
+});
+
+test("una lectura temporal default al reanudar conserva el interruptor y el registro", async () => {
+  const servidor = new Map(), movil = dispositivoSimulado("movil",servidor), app = movil.abrir();
+  await app.cambiarSesion("ana",false);
+  await app.dispositivo(true);
+  movil.Notification.permission = "default";
+  await app.renovar();
+  assert.equal(app.estado().habilitado,true);
+  assert.notEqual(app.estado().estado,"activo");
+  assert.equal(servidor.has("ana/movil"),true);
+  movil.Notification.permission = "granted";
+  await app.renovar();
+  assert.equal(app.estado().estado,"activo");
+});
+
+test("una sesión no restaurada silencia sin borrar la intención del dispositivo", async () => {
+  const servidor = new Map(), movil = dispositivoSimulado("movil",servidor), primera = movil.abrir();
+  await primera.cambiarSesion("ana",false);
+  await primera.dispositivo(true);
+  movil.cambiarUsuario(null);
+  const reabierta = movil.abrir();
+  await reabierta.cambiarSesion(null,false);
+  const local = await movil.almacenAvisos.leer();
+  assert.equal(local.habilitado,true);
+  assert.equal(local.entrega,false);
+  movil.cambiarUsuario("ana");
+  await reabierta.cambiarSesion("ana",false);
+  assert.equal(reabierta.estado().estado,"activo");
+  assert.equal(movil.contadores().escrituras,1);
+});
+
+test("BroadcastChannel conserva la intención ante una lectura fallida y verifica al recuperar IndexedDB", async () => {
+  const servidor = new Map(), movil = dispositivoSimulado("movil",servidor);
+  movil.usarCanal();
+  const primera = movil.abrir();
+  await primera.cambiarSesion("ana",false);
+  await primera.dispositivo(true);
+  const segunda = movil.abrir();
+  await segunda.cambiarSesion("ana",false);
+  const leer = movil.almacenAvisos.leer;
+  movil.almacenAvisos.leer = async () => { throw Object.assign(new Error("detalle privado"),{name:"AbortError"}); };
+  await movil.emitirCanal();
+  for (const app of [primera,segunda]) {
+    assert.equal(app.estado().habilitado,true);
+    assert.equal(app.estado().estado,"pendiente");
+  }
+  movil.almacenAvisos.leer = leer;
+  await movil.emitirCanal();
+  movil.avanzar(60000);
+  await primera.renovar();
+  assert.equal(primera.estado().estado,"activo");
+  assert.equal(movil.contadores().escrituras,1);
+  const historial = await primera.historial();
+  assert.ok(historial.some(e => e.motivo === "almacen-error" && e.codigo === "AbortError"));
+  assert.ok(historial.some(e => e.motivo === "almacen-recuperado"));
+  assert.doesNotMatch(JSON.stringify(historial),/detalle privado/);
+});
+
+test("una baja voluntaria con una escritura fallida queda vetada al reabrir sin reactivar", async () => {
+  const servidor = new Map(), movil = dispositivoSimulado("movil",servidor);
+  let app = movil.abrir();
+  await app.cambiarSesion("ana",false);
+  await app.dispositivo(true);
+  const cambiar = movil.almacenAvisos.cambiar;
+  movil.almacenAvisos.cambiar = async () => { throw new Error("Almacenamiento temporalmente no disponible"); };
+  await app.dispositivo(false);
+  assert.notEqual(app.estado().estado,"activo");
+  movil.almacenAvisos.cambiar = cambiar;
+  app = movil.abrir();
+  await app.cambiarSesion("ana",false);
+  assert.equal(app.estado().estado,"apagado");
+  assert.equal((await movil.almacenAvisos.leer()).entrega,false);
+  assert.equal(servidor.has("ana/movil"),false);
+});
+
+test("quien apaga manualmente con permiso bloqueado no se reactiva al concederlo", async () => {
+  const movil = dispositivoSimulado("movil",new Map()), app = movil.abrir();
+  await app.cambiarSesion("ana",false);
+  await app.dispositivo(true);
+  movil.Notification.permission = "denied";
+  await app.renovar();
+  assert.equal(app.estado().registro,"en-pausa");
+  await app.dispositivo(false);
+  movil.Notification.permission = "granted";
+  await app.renovar(true);
+  assert.equal(app.estado().estado,"apagado");
+  assert.equal(app.estado().habilitado,false);
+});
+
+test("una cuenta distinta silencia la anterior sin adoptar su intención, incluso con una pestaña antigua", async () => {
+  const servidor = new Map(), movil = dispositivoSimulado("movil",servidor);
+  const anterior = movil.abrir();
+  await anterior.cambiarSesion("ana",false);
+  await anterior.dispositivo(true);
+  movil.cambiarUsuario("otra");
+  const actual = movil.abrir();
+  await actual.cambiarSesion("otra",false);
+  assert.equal(actual.estado().estado,"apagado");
+  assert.equal((await movil.almacenAvisos.leer()).entrega,false);
+  await anterior.renovar(true);
+  assert.equal(servidor.has("otra/movil"),false);
+  await actual.dispositivo(true);
+  const guardado = await movil.almacenAvisos.leer();
+  assert.equal(guardado.uid,"otra");
+  assert.equal(actual.estado().estado,"activo");
+  await anterior.cerrarSesion();
+  assert.equal((await movil.almacenAvisos.leer()).generacion,guardado.generacion);
+});
+
+test("el historial conserva los últimos 100 eventos al reabrir y filtra datos ajenos a su esquema", async () => {
+  const movil = dispositivoSimulado("movil",new Map());
+  const app = movil.abrir();
+  await app.cambiarSesion("ana",false);
+  for (let i = 1; i <= 105; i++) {
+    movil.avanzar(1000);
+    app.evento("reanudacion",{etapa:"sesion",codigo:"token-sensible",uid:"identificador-privado",cliente:"cliente-ficticio"});
+  }
+  await app.historial();
+  const reabierta = movil.abrir();
+  const historial = await reabierta.historial();
+  assert.equal(historial.length,100);
+  assert.equal(historial[0].ms,6000);
+  assert.equal(historial.at(-1).ms,105000);
+  assert.ok(historial.every(e => e.version === "v3.70.12" && e.motivo === "reanudacion"));
+  assert.doesNotMatch(JSON.stringify(historial),/token-sensible|identificador-privado|cliente-ficticio|codigo/);
+});
+
+test("una lectura correcta sin intención distingue pérdida, primera activación y baja", async () => {
+  const servidor = new Map(), pc = dispositivoSimulado("pc",servidor);
+  pc.usarCanal();
+  const app = pc.abrir();
+  await app.cambiarSesion("ana",false);
+  assert.ok(!(await app.historial()).some(e => e.motivo === "intencion-ausente"));
+  await app.dispositivo(true);
+  await pc.almacenAvisos.cambiar(() => undefined);
+  await pc.legado();
+  await pc.emitirCanal();
+  assert.equal(app.estado().estado,"apagado");
+  const nueva = pc.abrir();
+  await nueva.cambiarSesion("ana",false);
+  assert.equal(nueva.estado().estado,"apagado");
+  assert.equal(await pc.almacenAvisos.leer(),undefined);
+  assert.equal(pc.contadores().intentos,1);
+  let eventos = await nueva.historial();
+  assert.ok(eventos.some(e => e.motivo === "primera-activacion"));
+  assert.ok(eventos.some(e => e.motivo === "intencion-ausente"));
+  assert.ok(!eventos.some(e => e.motivo === "almacen-error"));
+  await nueva.dispositivo(true);
+  await nueva.dispositivo(false);
+  await pc.almacenAvisos.cambiar(() => undefined);
+  await pc.legado();
+  const trasBaja = pc.abrir();
+  pc.cambiarUsuario(null);
+  await trasBaja.cambiarSesion(null,false);
+  assert.equal(await pc.almacenAvisos.leer(),undefined);
+  pc.cambiarUsuario("ana");
+  await trasBaja.cambiarSesion("ana",false);
+  assert.equal(trasBaja.estado().estado,"apagado");
+  assert.equal(await pc.almacenAvisos.leer(),undefined);
+  eventos = await trasBaja.historial();
+  assert.ok(eventos.some(e => e.motivo === "baja-manual"));
+});
+
+test("la suscripción al perfil se restablece tras un fallo temporal y se cancela al salir", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const fuente = html.slice(html.indexOf("function startMe(){"),html.indexOf("function startData("));
+  const S = {uid:"ana",me:{activo:true},unsubs:[]}, escuchas = [], temporizadores = new Map(), eventos = [];
+  let secuencia = 0;
+  runInNewContext(fuente + "\nstartMe();",{
+    S, navigator:{onLine:true}, doc:() => ({}), console:{warn(){}},
+    onSnapshot:(ref,opts,ok,error) => { escuchas.push({ok,error}); return () => {}; },
+    setTimeout:fn => { temporizadores.set(++secuencia,fn); return secuencia; },
+    clearTimeout:id => temporizadores.delete(id),
+    codigoSeguroAvisos:e => e.code,
+    pushPedidos:{evento:n => eventos.push(n),invalidarSesion:async (uid,conservar) => { assert.equal(conservar,true); },
+      cambiarSesion:async () => {},renovar(){}},
+    limpiarDatos(){},borrarArranque(){},route(){},startData(){},actualizarPendientes(){},sincronizarPendientes(){}
+  });
+  const correr = () => { const [id,fn] = [...temporizadores][0]; temporizadores.delete(id); fn(); };
+  const perfil = fromCache => ({exists:() => true,data:() => ({activo:true}),metadata:{fromCache}});
+  escuchas[0].error({code:"unavailable"});
+  assert.equal(S.me,false);
+  correr();
+  await escuchas[0].ok(perfil(false));
+  await escuchas[1].ok(perfil(true));
+  assert.equal(S.me,false);
+  await escuchas[1].ok(perfil(false));
+  assert.equal(S.me.activo,true);
+  assert.ok(eventos.includes("perfil-confirmado"));
+  escuchas[1].error({code:"unavailable"});
+  S.unsubs[0]();
+  assert.equal(temporizadores.size,0);
 });
