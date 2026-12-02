@@ -1781,7 +1781,7 @@ function startData(keep){
   S.remerge = merge;
   const sub = (key, q) => {
     nSubs++;
-    let verificada = false;
+    let verificada = false, revisarPisos = true;
     add(onSnapshot(q, { includeMetadataChanges: true }, s => {
       if (gen !== S.gen || (!keep && !verificada && s.metadata.fromCache)) return;
       if (!s.metadata.fromCache) verificada = true;
@@ -1805,8 +1805,16 @@ function startData(keep){
       S.cache = s.metadata.fromCache;
       if (!S.cache) S.reintento = false;
       merge(cambiados,estadoCambio);
-      if (key === "todo" && !S.cache && !s.metadata.hasPendingWrites && (cambiados.length || estadoCambio || !S.pisosAlineados))
-        alinearContadores(Object.values(parte)).catch(e => console.warn("alineación", e.code || e.message));
+      if (key === "todo") {
+        revisarPisos ||= cambiados.length > 0;
+        if (!S.cache && !s.metadata.hasPendingWrites && (revisarPisos || !S.pisosAlineados)) {
+          revisarPisos = false;
+          alinearContadores(Object.values(parte)).catch(e => {
+            revisarPisos = true;
+            console.warn("alineación", e.code || e.message);
+          });
+        }
+      }
     }, err("pedidos-" + key)));
   };
   const col = collection(S.db, "pedidos");
@@ -2610,11 +2618,11 @@ function abrirPendientes(){
 }
 async function alinearContadores(pedidos, limites = {}){
   if (!perm().admin) throw new Error("Se requiere un administrador");
-  while (S.alineando) {
-    if (!Object.keys(limites).length) return;
-    await S.alineando.catch(() => {});
-  }
   const uid = S.uid, gen = S.gen;
+  while (S.alineando) {
+    await S.alineando.catch(() => {});
+    if (uid !== S.uid || gen !== S.gen || !perm().admin) return;
+  }
   try {
     const pisos = Object.fromEntries(Object.keys(TIPOS).map(tipo => [tipo, limites[tipo] || 0]));
     for (const p of pedidos) {
@@ -3224,10 +3232,17 @@ function lightbox(fotos, {inicio = 0, editar, descargar, pedidoId} = {}){
   overlay(lb);
   const cerrar = lb.close;
   let carga, cerrado = false;
-  lb.close = (...a) => { cerrado = true; carga?.abort(); ajuste?.disconnect(); reiniciarGestos(); cerrar(...a); origen?.focus(); };
+  const reintentar = () => ir(i,0);
+  lb.close = (...a) => {
+    cerrado = true;
+    removeEventListener("online",reintentar);
+    carga?.abort(); ajuste?.disconnect(); reiniciarGestos(); cerrar(...a); origen?.focus();
+  };
   const visor = $(".lbvp",lb), tr = $(".lbtrack",visor), previa = $(".lbx-prev",lb), siguiente = $(".lbx-next",lb);
   const slides = [...tr.querySelectorAll(".lbs")], marcos = slides.map(s => $(".lb-foto",s));
   const imagenes = marcos.map(m => $("img",m));
+  const indicador = $(".lbindicador",lb);
+  const indicar = estado => indicador.textContent = `Foto ${i + 1} de ${n}${estado ? " · " + estado : ""}`;
   const descarga = descargar ? document.createElement("button") : null;
   const botonEditar = $(".lbx-ed",lb);
   $(".lbx-close",lb).onclick = () => lb.close();
@@ -3311,9 +3326,14 @@ function lightbox(fotos, {inicio = 0, editar, descargar, pedidoId} = {}){
       const foto = fotos[j];
       if (!foto?.cargar) continue;
       foto.cargar({signal,prioridad:j === i ? 0 : 1}).then(src => {
-        if (!cerrado && !signal.aborted && /^data:image\//.test(src) && imagenes[j].getAttribute("src") !== src)
-          imagenes[j].src = src;
-      }).catch(() => {});
+        if (cerrado || signal.aborted) return;
+        if (!/^data:image\//.test(src)) throw new Error("Referencia no disponible");
+        if (imagenes[j].getAttribute("src") !== src) imagenes[j].src = src;
+        if (j === i) indicar();
+      }).catch(() => {
+        if (!cerrado && !signal.aborted && j === i && !imagenes[j].hasAttribute("src"))
+          indicar("No se pudo cargar");
+      });
     }
     pos(0, t);
     lb.querySelectorAll(".lbdots b").forEach((b, j) => b.classList.toggle("on", j === i));
@@ -3327,13 +3347,14 @@ function lightbox(fotos, {inicio = 0, editar, descargar, pedidoId} = {}){
       marcos[i].append(descarga);
       if (teniaFoco) descarga.focus({preventScroll:true});
     }
-    lb.querySelector(".lbindicador").textContent = `Foto ${i + 1} de ${n}`;
+    indicar(fotos[i].cargar && !imagenes[i].hasAttribute("src") ? "Cargando…" : "");
     if (previa) previa.disabled = i === 0;
     if (siguiente) siguiente.disabled = i === n - 1;
     if (document.activeElement?.disabled) lb.focus();
   };
   if (previa) previa.onclick = () => ir(i - 1);
   if (siguiente) siguiente.onclick = () => ir(i + 1);
+  if (fotos.some(f => f.cargar)) addEventListener("online",reintentar);
   ir(i,0);
   const punto = e => ({x:e.clientX,y:e.clientY,tactil:e.pointerType === "touch"});
   const distanciaYCentro = () => {
@@ -3423,7 +3444,8 @@ const fotoCache = crearCacheFotos(async clave => {
   const ref = doc(S.db,"fotos",clave);
   try {
     const foto = await leerFoto(ref);
-    return foto.exists() ? foto.data().data || "" : "";
+    const data = foto.data()?.data;
+    return typeof data === "string" && data.startsWith("data:image/") ? data : "";
   } catch (e) {
     // Las reglas históricas pueden responder permission-denied cuando falta
     // el documento mini. El original pasa por su propia consulta autorizada.
@@ -4325,8 +4347,12 @@ function renderImgs(){
 }
 // Editor de imagen de referencia: rotar 90° y recortar libremente
 async function editarImagen(n, src){
+  const form = F, anterior = form?.imagenes[n];
+  if (!anterior) return;
   let img; try { img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = src; }); } catch(e) { return toast("No se pudo abrir", true); }
+  if (F !== form || form.imagenes[n] !== anterior) return;
   const ov = document.createElement("div"); ov.className = "imged";
+  if (form._pedidoId) ov.dataset.pedidoReferencias = form._pedidoId;
   ov.innerHTML = `<div class="ie-top"><button class="ie-b" data-ie="x" aria-label="Cancelar">${I("x")}</button><b>Editar imagen</b><button class="btn primary" data-ie="ok">${I("check")}Listo</button></div>
     <div class="ie-st"><div class="ie-wrap"><canvas class="ie-cv"></canvas><div class="ie-crop"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><i data-h="n"></i><i data-h="s"></i><i data-h="w"></i><i data-h="e"></i></div></div></div>
     <div class="ie-bar"><button class="ie-b" data-ie="l" aria-label="Rotar a la izquierda">${I("rotl")}</button><button class="ie-b txt" data-ie="r0">Restablecer</button><button class="ie-b" data-ie="r" aria-label="Rotar a la derecha">${I("rotr")}</button></div>`;
@@ -4377,8 +4403,8 @@ async function editarImagen(n, src){
       const x = out.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, out.width, out.height); x.drawImage(cv, sx, sy, out.width, out.height, 0, 0, out.width, out.height);
       ov.close();
       const blob = await new Promise(r => out.toBlob(r, "image/png"));
-      if (!F || !F.imagenes[n] || !blob) return;
-      const form = F, anterior = form.imagenes[n], tmp = {subiendo:true, anterior};
+      if (F !== form || form.imagenes[n] !== anterior || !blob) return;
+      const tmp = {subiendo:true, anterior};
       form.imagenes[n] = tmp; renderImgs();
       try {
         await prepararFoto(blob, tmp, form);

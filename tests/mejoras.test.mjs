@@ -149,3 +149,80 @@ test("Avisar y Recordar respetan la plantilla y solo incluyen el resumen explíc
   assert.equal(texto(generar(grande)),texto(generar(p)));
   assert.match(generar(grande,"{resumen}"),/data-wa-texto=/);
 });
+
+test("la caché de fotos deduplica, acota memoria y descarta resultados de la sesión anterior", async () => {
+  const {crearCacheFotos} = await import("../fotos-cache.mjs");
+  const llamadas = [], liberar = new Map();
+  const fotos = crearCacheFotos(id => {
+    llamadas.push(id);
+    return new Promise(resolve => liberar.set(id,resolve));
+  },{maxBytes:8,maxEntradas:2,concurrencia:1});
+  const esperar = () => new Promise(resolve => setImmediate(resolve));
+  const primera = fotos.obtener("a");
+  assert.equal(primera,fotos.obtener("a"));
+  const control = new AbortController();
+  const cancelada = assert.rejects(fotos.obtener("fuera",{signal:control.signal}),{name:"AbortError"});
+  const normal = fotos.obtener("mini");
+  const prioritaria = fotos.obtener("seleccion",{prioridad:0});
+  control.abort();
+  await esperar();
+  assert.deepEqual(llamadas,["a"]);
+  liberar.get("a")("aa");
+  await primera; await esperar();
+  assert.deepEqual(llamadas,["a","seleccion"]);
+  liberar.get("seleccion")("ss");
+  await prioritaria; await esperar();
+  liberar.get("mini")("mm");
+  await normal; await cancelada; await esperar();
+  assert.equal(await fotos.obtener("seleccion"),"ss");
+  const antigua = assert.rejects(fotos.obtener("a"),{name:"AbortError"});
+  await esperar();
+  assert.equal(llamadas.at(-1),"a");
+  fotos.limpiar();
+  liberar.get("a")("dato revocado");
+  await antigua;
+  const nueva = fotos.obtener("a");
+  await esperar();
+  liberar.get("a")("nuevo");
+  assert.equal(await nueva,"nuevo");
+});
+
+test("los snapshots incrementales conservan el primer estado válido y alinean tras la confirmación", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const codigo = html.slice(html.indexOf("function startData(keep)"),html.indexOf("/* =================",html.indexOf("function startData(keep)")));
+  const listeners = new Map(), alineaciones = [];
+  const S = {dataUnsubs:[],gen:0,pedidos:{},online:true,me:{activo:true}};
+  let renderizados = 0;
+  const ruta = (_,nombre) => nombre;
+  const contexto = {
+    S,TIPOS:{personalizado:{},sublimacion:{}},BORRAR:{},NAV:{stack:[]},
+    perm:() => ({admin:true}),doc:ruta,collection:ruta,
+    onSnapshot:(ref,...args) => { listeners.set(ref,typeof args[0] === "function" ? args[0] : args[1]); return () => {}; },
+    render:() => renderizados++,alinearContadores:async pedidos => {
+      alineaciones.push(pedidos.map(p=>p.codigo).join(","));
+      S.pisosAlineados = "confirmado";
+    }
+  };
+  runInNewContext(codigo + "\nstartData();",contexto);
+  const documento = (id,codigo) => ({id,data:() => ({codigo})});
+  const a = documento("a","P-0001"), b = documento("b","P-0002");
+  const notificar = (todos,changes = [],{fromCache = false,hasPendingWrites = false} = {}) =>
+    listeners.get("pedidos")({metadata:{fromCache,hasPendingWrites},forEach:f=>todos.forEach(f),docChanges:()=>changes});
+  notificar([a],[],{fromCache:true});
+  assert.equal(S.pedidos.a,undefined);
+  notificar([a,b],[{type:"added",doc:b}]);
+  assert.deepEqual(Object.keys(S.pedidos),["a","b"]);
+  const previo = S.pedidos, limpio = renderizados;
+  notificar([a,b]);
+  assert.equal(S.pedidos,previo);
+  assert.equal(renderizados,limpio);
+  const editado = documento("b","P-0120");
+  notificar([a,editado],[{type:"modified",doc:editado}],{hasPendingWrites:true});
+  assert.equal(S.pedidos.a,previo.a);
+  assert.equal(S.pedidos.b.codigo,"P-0120");
+  assert.deepEqual(alineaciones,["P-0001,P-0002"]);
+  notificar([a,editado]);
+  assert.deepEqual(alineaciones,["P-0001,P-0002","P-0001,P-0120"]);
+  notificar([editado],[{type:"removed",doc:a}]);
+  assert.deepEqual(Object.keys(S.pedidos),["b"]);
+});

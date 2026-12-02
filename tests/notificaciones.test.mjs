@@ -196,6 +196,33 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
   assert.equal(mostrados.length,2);
 });
 
+test("el shell del worker usa su propia versión de HTML y módulos sin revalidarlos por separado", async () => {
+  const handlers = {}, red = [], consultas = [];
+  const location = new URL("https://example.test/Pedidos/sw.js");
+  runInNewContext(await readFile(new URL("../sw.js",import.meta.url),"utf8"),{
+    self:{location,addEventListener:(tipo,fn) => { handlers[tipo] = fn; }},location,URL,importScripts() {},
+    caches:{open:async clave => {
+      assert.equal(clave,"pedidos-v191");
+      return {match:async (ruta,{ignoreSearch}) => {
+        consultas.push(typeof ruta === "string" ? ruta : new URL(ruta.url).pathname);
+        assert.equal(ignoreSearch,true);
+        return "precargado";
+      }};
+    }},
+    fetch:async ruta => red.push(ruta.url)
+  });
+  const pedir = (ruta,mode) => {
+    let respuesta;
+    handlers.fetch({request:{url:new URL(ruta,location).href,method:"GET",mode},respondWith:p => { respuesta = p; }});
+    return respuesta;
+  };
+  assert.equal(await pedir("./?aviso=un-pedido","navigate"),"precargado");
+  assert.equal(await pedir("./fotos-cache.mjs","cors"),"precargado");
+  assert.equal(await pedir("./demo/index.html","navigate"),undefined);
+  assert.deepEqual(consultas,["./index.html","/Pedidos/fotos-cache.mjs"]);
+  assert.deepEqual(red,[]);
+});
+
 const historialReal = (await readFile(new URL("../notificaciones-historial.mjs",import.meta.url),"utf8"))
   .replace(/^export /gm,"");
 

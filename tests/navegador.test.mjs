@@ -54,10 +54,14 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
       if (path === "/" || path === "/index.html") {
         res.setHeader("Content-Type",mime.html);
         data = html;
-      } else if (path === "/sw.js" && workerInicial) {
+      } else if (path === "/sw.js") {
         res.setHeader("Content-Type",mime.js);
         res.setHeader("Cache-Control","no-store");
-        data = workerInicial;
+        // El SDK se sirve bajo /sdk/ en esta instancia aislada. Conserva
+        // para ese espejo la misma estrategia que usa gstatic en la app.
+        data = (workerInicial ?? await readFile(new URL("sw.js",root),"utf8"))
+          .replace('u.hostname === "www.gstatic.com" && u.pathname.startsWith("/firebasejs/")',
+            '(u.origin === location.origin && u.pathname.startsWith("/sdk/"))');
       } else if (path === "/config.js") {
         // No se abre config.js del repositorio.
         res.setHeader("Content-Type",mime.js);
@@ -704,10 +708,10 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await page.locator(".oc2:visible").filter({hasText:/Tema Escritorio/i}).click();
     await visible(page.getByText("Nota Tema Escritorio",{exact:false}));
     assert.match(await page.locator(".pdpay").innerText(),/19\.97/);
+    await page.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await page.waitForFunction(() => [...document.querySelectorAll(".pdmd img[data-foto]")].filter(img => img.naturalWidth).length === 2);
     const detalle = page.locator(".pdmd"), visor = page.getByRole("dialog",{name:"Referencias"});
     const bytesDe = async (tab, n) => Buffer.from((await tab.locator(".pdmd img[data-foto]").nth(n).getAttribute("src")).split(",")[1],"base64");
-    const guardadas = await Promise.all([bytesDe(page,0),bytesDe(page,1)]);
     assert.equal(await detalle.locator(".imgbox button").count(),2);
     assert.equal(await detalle.getByRole("button",{name:/Descargar referencia/}).count(),0);
     await oculto(visor);
@@ -848,6 +852,7 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await recuperado.click();
     await visible(cel.getByText(/Nota Pedido Recuperado/i));
     assert.match(await cel.locator(".pdpay").innerText(),/22\.10/);
+    await cel.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await cel.waitForFunction(() => document.querySelector(".pdmd img[data-foto]")?.naturalWidth > 0);
     await cel.locator(".pdback").click();
 
@@ -884,6 +889,7 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     await historico.click();
     assert.match(await cel.locator(".pdpay").innerText(),/9\.40/);
     await visible(cel.getByText("Nota histórica"));
+    await cel.locator(".pdmd img[data-foto]").first().scrollIntoViewIfNeeded();
     await cel.waitForFunction(() => document.querySelector(".pdmd img[data-foto]")?.naturalWidth > 0);
     assert.deepEqual(await bytesDe(cel,0),bytes);
     await cel.locator("#d-edit").click();
@@ -1688,4 +1694,49 @@ test("escritorio: recupera una vinculación v3.70.6 con el mismo ID tras el rech
     await navegador?.close();
     server.close();
   }
+});
+
+test("el visor abre con miniatura y cancela referencias alejadas al navegar o cerrar", {timeout:30000}, async () => {
+  const {server,url} = await appDePrueba(`
+    window.peticiones = [];
+    const foto = ancho => "data:image/svg+xml;base64," + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="' + ancho + '" height="100"/>');
+    window.abrirVisorPrueba = () => lightbox(Array.from({length:6},(_,i) => ({
+      src:foto(240),
+      cargar:({signal}) => new Promise(resolve => window.peticiones.push({i,signal,entregar:() => resolve(foto(1600+i))}))
+    })),{inicio:2});
+    window.abrirVisorSinRed = () => {
+      let intentos = 0;
+      lightbox([{cargar:async () => {
+        if (++intentos === 1) throw new Error("unavailable");
+        return foto(1600);
+      }}]);
+    };
+  `);
+  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+  let navegador;
+  try {
+    navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
+    const page = await navegador.newPage({viewport:{width:1280,height:800},reducedMotion:"reduce"});
+    await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
+    await page.goto(url);
+    await page.waitForFunction(() => !!window.abrirVisorPrueba);
+    await page.evaluate(() => window.abrirVisorPrueba());
+    const visor = page.getByRole("dialog",{name:"Referencias"});
+    await visible(visor);
+    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 240);
+    assert.deepEqual(await page.evaluate(() => peticiones.map(p=>p.i)),[2,1,3]);
+    await visor.press("ArrowRight");
+    await visor.press("ArrowRight");
+    await page.evaluate(() => peticiones.filter(p => p.signal.aborted).forEach(p => p.entregar()));
+    assert.equal(await visor.locator(".lbs[aria-hidden=false] img").evaluate(img=>img.naturalWidth),240);
+    await page.evaluate(() => peticiones.find(p => p.i === 4 && !p.signal.aborted).entregar());
+    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 1604);
+    await visor.getByRole("button",{name:"Cerrar"}).click();
+    await oculto(visor);
+    assert.ok(await page.evaluate(() => peticiones.every(p => p.signal.aborted)));
+    await page.evaluate(() => window.abrirVisorSinRed());
+    await visible(visor.getByText("Foto 1 de 1 · No se pudo cargar"));
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 1600);
+  } finally { await navegador?.close(); server.close(); }
 });
