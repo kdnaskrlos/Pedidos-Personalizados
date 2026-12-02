@@ -1557,6 +1557,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       if (!(await globalThis.almacenAvisos.leer()).habilitado) throw new Error("Se perdió la intención al reabrir IndexedDB.");
       await caches.open("pedidos-v192");
       await caches.open("pedidos-v193");
+      await caches.open("pedidos-v194");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1570,7 +1571,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v194") && !claves.includes("pedidos-v192") && !claves.includes("pedidos-v193");
+      return claves.includes("pedidos-v195") && !["pedidos-v192","pedidos-v193","pedidos-v194"].some(clave => claves.includes(clave));
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1597,7 +1598,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await visible(page.getByText("Historial copiado.",{exact:true}));
     const copia = await page.evaluate(() => window.textoCopiado);
     assert.match(copia,/v3\.70\.12 · suspension/);
-    assert.match(copia,/v3\.70\.15 · worker-actualizado/);
+    assert.match(copia,/v3\.70\.16 · worker-actualizado/);
     assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();
@@ -1729,7 +1730,7 @@ test("Ajustes copia solo tiempos y estado local en el diagnóstico de arranque",
     await page.getByRole("button",{name:"Diagnóstico de arranque",exact:true}).click();
     const informe = page.getByRole("textbox",{name:"Tiempos de arranque"});
     const texto = await informe.inputValue();
-    assert.match(texto,/^Pedidos v3\.70\.15\nSin conexión al consultar/);
+    assert.match(texto,/^Pedidos v3\.70\.16\nSin conexión al consultar/);
     for (const fase of ["Antes de Auth","Restauración de sesión","Lectura de copia local",
       "Deserialización de copia local","Primer render","Espera del snapshot local"]) {
       assert.match(texto,new RegExp("^"+fase+" · \\d+ ms$","m"));
@@ -1835,5 +1836,110 @@ test("el visor abre con miniatura y cancela referencias alejadas al navegar o ce
     await visible(visor.getByText("Foto 1 de 1 · No se pudo cargar"));
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
     await page.waitForFunction(() => document.querySelector('.lbs[aria-hidden="false"] img')?.naturalWidth === 1600);
+  } finally { await navegador?.close(); server.close(); }
+});
+
+test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar referencia o sesión", {timeout:30000}, async () => {
+  const {server,url} = await appDePrueba(`
+    const lecturas = [], observadas = [];
+    const foto = ancho => "data:image/svg+xml;base64," +
+      btoa('<svg xmlns="http://www.w3.org/2000/svg" width="' + ancho + '" height="100"/>');
+    const anchos = {nueva_m:240,editada_m:180,historica:700};
+    leerFoto = async ref => {
+      lecturas.push([S.uid,ref.id]);
+      const ancho = S.uid === "leo" && ref.id === "nueva_m" ? 120 : anchos[ref.id];
+      return {data:() => ({data:ancho ? foto(ancho) : ""})};
+    };
+    observadorFotos.observe = img => observadas.push(img.dataset.mini);
+    const pedidos = {
+      p:{_id:"p",tipo:"personalizado",codigo:"P-0001",estado:"pendiente",tema:"Horizonte",cliente:{nombre:"Prueba Uno"},
+        creadoPor:"ana",fechaEntrega:"2027-01-03",items:[],imagenes:["nueva"]},
+      h:{_id:"h",tipo:"personalizado",codigo:"P-0002",estado:"pendiente",tema:"Clásico",cliente:{nombre:"Prueba Dos"},
+        creadoPor:"ana",fechaEntrega:"2027-01-04",items:[],imagenes:["historica"]}
+    };
+    Object.assign(S,{me:{activo:true,rol:"admin",nombre:"Ana de prueba"},uid:"ana",auth:{currentUser:{uid:"ana"}},db:getFirestore(initializeApp(firebaseConfig)),
+      online:true,pedidos,sistema:{iniciado:true},view:"pedidos"});
+    const pintar = vista => {
+      S.view = vista;
+      doRender();
+      return [...document.querySelectorAll("#app img[data-mini]")].map(img => [img.dataset.mini,img.hasAttribute("src")]);
+    };
+    window.miniPrueba = {
+      pintar,
+      cargar:id => cargarMiniVisible(document.querySelector('#app img[data-mini="' + id + '"]')),
+      estado:() => ({lecturas,observadas}),
+      editar:() => {
+        S.pedidos = {...pedidos,p:{...pedidos.p,imagenes:["editada"]}};
+        return pintar("pedidos");
+      },
+      cambioAuth:() => {
+        S.auth.currentUser = {uid:"leo"};
+        pintar("avisos");
+        return pintar("pedidos");
+      },
+      otraCuenta:() => {
+        limpiarDatos();
+        S.uid = "leo";
+        S.pedidos = pedidos;
+        pintar("avisos");
+        return pintar("pedidos");
+      }
+    };
+    pintar("pedidos");
+  `);
+  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+  let navegador;
+  try {
+    navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
+    for (const opciones of [{viewport:{width:1280,height:900}},devices["Pixel 7"]]) {
+      const page = await navegador.newPage({...opciones,reducedMotion:"reduce"});
+      await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
+      await page.goto(url);
+      await page.waitForFunction(() => !!window.miniPrueba);
+      assert.deepEqual(await page.evaluate(() => miniPrueba.estado().lecturas),[]);
+      assert.equal(await page.locator('#app img[data-mini="nueva"]').getAttribute("src"),null);
+      await page.evaluate(async () => { await miniPrueba.cargar("nueva"); await miniPrueba.cargar("historica"); });
+      await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 240);
+      const resultados = await page.evaluate(() => {
+        const resultados = [];
+        for (const vista of ["resumen","avisos","resumen"]) {
+          miniPrueba.pintar(vista);
+          resultados.push(Object.fromEntries(miniPrueba.pintar("pedidos")));
+        }
+        return resultados;
+      });
+      assert.deepEqual(resultados,Array.from({length:3},() => ({nueva:true,historica:true})));
+      const anchoAlDibujar = await page.evaluate(() => new Promise(resolve => {
+        miniPrueba.pintar("avisos");
+        miniPrueba.pintar("pedidos");
+        requestAnimationFrame(() => resolve(document.querySelector('#app img[data-mini="nueva"]').naturalWidth));
+      }));
+      assert.equal(anchoAlDibujar,240);
+      const buscar = page.getByRole("textbox",{name:"Buscar pedidos"});
+      await buscar.fill("Horizonte");
+      await oculto(page.locator('#app img[data-mini="historica"]'));
+      await buscar.fill("");
+      await visible(page.locator('#app img[data-mini="historica"][src]'));
+      await page.locator('[data-filtro="entregados"]:visible').click();
+      await oculto(page.locator('#app img[data-mini="nueva"]'));
+      await page.locator('[data-filtro="pendientes"]:visible').click();
+      await visible(page.locator('#app img[data-mini="nueva"][src]'));
+      assert.deepEqual(await page.evaluate(() => miniPrueba.estado()),{
+        lecturas:[["ana","nueva_m"],["ana","historica_m"],["ana","historica"]],
+        observadas:["nueva","historica"]
+      });
+      const editada = await page.evaluate(() => Object.fromEntries(miniPrueba.editar()));
+      assert.deepEqual(editada,{editada:false,historica:true});
+      await page.evaluate(() => miniPrueba.cargar("editada"));
+      await page.waitForFunction(() => document.querySelector('img[data-mini="editada"]')?.naturalWidth === 180);
+      const cambio = await page.evaluate(() => Object.fromEntries(miniPrueba.cambioAuth()));
+      assert.deepEqual(cambio,{editada:false,historica:false});
+      const otra = await page.evaluate(() => Object.fromEntries(miniPrueba.otraCuenta()));
+      assert.deepEqual(otra,{nueva:false,historica:false});
+      await page.evaluate(() => miniPrueba.cargar("nueva"));
+      await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 120);
+      assert.deepEqual((await page.evaluate(() => miniPrueba.estado().lecturas)).slice(3),[["ana","editada_m"],["leo","nueva_m"]]);
+      await page.close();
+    }
   } finally { await navegador?.close(); server.close(); }
 });

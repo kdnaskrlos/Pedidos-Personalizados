@@ -1286,7 +1286,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.15";
+const VERSION = "v3.70.16";
 const tiemposArranque = {};
 const duracionesArranque = {};
 function marcarArranque(etapa,ms){ tiemposArranque[etapa] ??= ms ?? performance.now(); }
@@ -3556,13 +3556,15 @@ const fotoCache = crearCacheFotos(async clave => {
     if (clave.endsWith("_m") && e.code === "permission-denied") return "";
     throw e;
   }
-});
+},{miniaturas:{maxBytes:5 * 1024 ** 2,maxEntradas:192}});
+function sesionFotosValida(){
+  return S.me?.activo && S.uid && S.auth?.currentUser?.uid === S.uid;
+}
 function consultarFoto(clave,opciones) {
-  if (!S.me?.activo || !S.uid || S.auth?.currentUser?.uid !== S.uid)
-    return Promise.reject(new Error("Sesión no disponible"));
+  if (!sesionFotosValida()) return Promise.reject(new Error("Sesión no disponible"));
   const uid = S.uid, gen = S.gen;
   return fotoCache.obtener(clave,opciones).then(src => {
-    if (uid !== S.uid || gen !== S.gen || S.auth?.currentUser?.uid !== uid || !S.me?.activo)
+    if (uid !== S.uid || gen !== S.gen || !sesionFotosValida())
       throw new Error("Sesión no disponible");
     return src;
   });
@@ -3597,8 +3599,17 @@ async function cargarMiniVisible(img){
 }
 function loadFotos(root){
   liberarFotos();
+  if (!sesionFotosValida()) return;
   root.querySelectorAll("img[data-mini]:not([src])").forEach(img => {
     if (fotosObservadas.has(img)) return;
+    const id = img.dataset.mini;
+    const mini = fotoCache.enMemoria(id + "_m");
+    const src = mini === "" ? fotoCache.enMemoria(id) : mini;
+    if (src) {
+      img.src = src;
+      return;
+    }
+    if (src === "") return;
     fotosObservadas.set(img,new AbortController());
     if (observadorFotos) observadorFotos.observe(img);
     else cargarMiniVisible(img);

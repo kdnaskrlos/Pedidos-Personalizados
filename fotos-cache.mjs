@@ -1,21 +1,39 @@
 const cancelado = () => new DOMException("La referencia ya no se necesita","AbortError");
 
-export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256,concurrencia = 4} = {}) {
-  const cache = new Map(), pendientes = new Map(), cola = [];
+export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256,concurrencia = 4,miniaturas} = {}) {
+  const crearGrupo = (maxBytes,maxEntradas) => ({cache:new Map(),bytes:0,maxBytes,maxEntradas});
+  const originales = crearGrupo(maxBytes - (miniaturas?.maxBytes ?? 0),maxEntradas - (miniaturas?.maxEntradas ?? 0));
+  const minis = miniaturas ? crearGrupo(miniaturas.maxBytes,miniaturas.maxEntradas) : originales;
+  const grupo = clave => typeof clave === "string" && clave.endsWith("_m") ? minis : originales;
+  const pendientes = new Map(), cola = [];
   const maxMiniaturas = Math.max(1,concurrencia - 2);
-  let bytes = 0, activas = 0, generacion = 0;
+  let activas = 0, generacion = 0;
 
   function guardar(clave,valor) {
     // Conservador para strings UTF-16. No incluye memoria de decodificación.
+    const g = grupo(clave), {cache} = g;
     const peso = 2 * valor.length;
-    if (peso > maxBytes) return;
+    if (peso > g.maxBytes) return;
     cache.set(clave,{valor,peso,vence:valor ? Infinity : Date.now() + 60000});
-    bytes += peso;
-    while (bytes > maxBytes || cache.size > maxEntradas) {
+    g.bytes += peso;
+    while (g.bytes > g.maxBytes || cache.size > g.maxEntradas) {
       const [id,entrada] = cache.entries().next().value;
       cache.delete(id);
-      bytes -= entrada.peso;
+      g.bytes -= entrada.peso;
     }
+  }
+
+  // undefined indica que falta consultar. La cadena vacía confirma ausencia temporal.
+  function enMemoria(clave) {
+    const g = grupo(clave), {cache} = g, hit = cache.get(clave);
+    if (!hit) return;
+    cache.delete(clave);
+    if (hit.vence <= Date.now()) {
+      g.bytes -= hit.peso;
+      return;
+    }
+    cache.set(clave,hit);
+    return hit.valor;
   }
 
   function continuar() {
@@ -37,7 +55,8 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
         return leer(tarea.clave);
       }).then(valor => {
         if (generacion !== tarea.generacion) throw cancelado();
-        if (tarea.senales.some(s => !s?.aborted)) guardar(tarea.clave,valor);
+        // Una lectura ya enviada sigue siendo útil si la vista se reconstruyó.
+        guardar(tarea.clave,valor);
         tarea.resolve(valor);
       }).catch(tarea.reject).finally(() => {
         if (pendientes.get(tarea.clave) === tarea) pendientes.delete(tarea.clave);
@@ -49,15 +68,8 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
 
   function obtener(clave,{prioridad = 2,signal} = {}) {
     if (signal?.aborted) return Promise.reject(cancelado());
-    const hit = cache.get(clave);
-    if (hit) {
-      cache.delete(clave);
-      if (hit.vence > Date.now()) {
-        cache.set(clave,hit);
-        return Promise.resolve(hit.valor);
-      }
-      bytes -= hit.peso;
-    }
+    const hit = enMemoria(clave);
+    if (hit !== undefined) return Promise.resolve(hit);
     const existente = pendientes.get(clave);
     if (existente) {
       existente.prioridad = Math.min(existente.prioridad,prioridad);
@@ -76,10 +88,12 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
 
   function limpiar() {
     generacion++;
-    cache.clear();
+    for (const g of [originales,minis]) {
+      g.cache.clear();
+      g.bytes = 0;
+    }
     pendientes.clear();
-    bytes = 0;
     for (const tarea of cola.splice(0)) tarea.reject(cancelado());
   }
-  return {obtener,limpiar};
+  return {obtener,enMemoria,limpiar};
 }

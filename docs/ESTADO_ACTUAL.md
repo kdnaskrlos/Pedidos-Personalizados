@@ -1,8 +1,8 @@
 # Estado actual de Pedidos Personalizados
 
 - Actualización del 2 de diciembre de 2026.
-- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial publicada **v3.70.14** en `687c3a139700beeed191f51c8d6c2a7cb35d2573`, caché `pedidos-v192`, verificada en GitHub Pages el 2 de diciembre de 2026. [Sitio](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [Auditoría v3.70.14](rendimiento-v3.70.14.md)
-- Candidata **v3.70.15** en la rama `codex/v3.70.15-arranque-movil`, caché `pedidos-v194`. La revisión elimina la preparación anticipada de la copia local y amplía los tiempos de arranque en Ajustes. Pendiente de revisión y comprobación física. [PR #23](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/23) · [Auditoría y protocolo](rendimiento-v3.70.15.md)
+- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial publicada **v3.70.15** en `58b70e5b8bfe99eaf38b886f035c0275b09cb153`, caché `pedidos-v194`, verificada en GitHub Pages el 2 de diciembre de 2026. [Sitio](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [Auditoría de arranque](rendimiento-v3.70.15.md)
+- Candidata **v3.70.16** en `codex/v3.70.16-miniaturas`, caché `pedidos-v195`. El listado repone durante el mismo render las miniaturas ya leídas. Pendiente de revisión y publicación. [Miniaturas y validación](miniaturas-v3.70.16.md)
 - Desde v3.70.14, las nuevas referencias y ediciones usan 1.200 px, WebP 72 %, JPEG 75 %, objetivo aproximado de 150 kB y miniaturas de 240 px al 60 %.
 - En la comparación controlada, la reapertura fue entre 64 % y 75 % más rápida en PC y entre 65 % y 68 % en el perfil móvil. Las mediciones usan Chromium y datos ficticios. [Resultados completos](rendimiento-v3.70.13.md#mediciones)
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
