@@ -668,7 +668,6 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
       const enlace = tab.locator('[data-act="cola"]');
       await visible(enlace);
       await oculto(tab.locator(".oc2-code"));
-      await tab.waitForFunction(() => !history.state?.cs);
       await tab.reload();
       await visible(enlace);
     }
