@@ -3089,11 +3089,36 @@ function openCuenta(){
 /* ================= Navegación con el botón Atrás ================= */
 // Cada ventana abierta (pedido, detalle, calendario, foto…) ocupa una entrada del historial.
 // El botón Atrás cierra lo que esté arriba; en la pantalla principal, recién entonces sale de la app.
-const NAV = {ignore:0, pend:0, stack:[], t:null};
-function navPush(){ if (NAV.pend > 0) { NAV.pend--; return; } try { history.pushState({cs:Date.now()}, ""); } catch(e) {} }
-function navSilentBack(){ NAV.pend++; clearTimeout(NAV.t); NAV.t = setTimeout(() => { const n = NAV.pend; NAV.pend = 0; if (n > 0) { NAV.ignore++; history.go(-n); } }, 0); }
+const NAV = {retrocediendo:false, aperturas:0, pend:0, stack:[], t:null};
+function registrarEntrada(){ try { history.pushState({cs:Date.now()}, ""); } catch {} }
+function navPush(){
+  if (NAV.pend > 0) NAV.pend--;
+  else if (NAV.retrocediendo) NAV.aperturas++;
+  else registrarEntrada();
+}
+function programarRetroceso(){
+  if (NAV.retrocediendo || !NAV.pend) return;
+  clearTimeout(NAV.t);
+  NAV.t = setTimeout(() => {
+    const n = NAV.pend;
+    if (!n) return;
+    NAV.pend = 0;
+    NAV.retrocediendo = true;
+    history.go(-n);
+  },0);
+}
+function navSilentBack(){
+  if (NAV.aperturas > 0) NAV.aperturas--;
+  else { NAV.pend++; programarRetroceso(); }
+}
 addEventListener("popstate", () => {
-  if (NAV.ignore > 0) { NAV.ignore--; return; }
+  if (NAV.retrocediendo) {
+    NAV.retrocediendo = false;
+    for (let i = 0; i < NAV.aperturas; i++) registrarEntrada();
+    NAV.aperturas = 0;
+    programarRetroceso();
+    return;
+  }
   const top = NAV.stack[NAV.stack.length - 1];
   if (top) { if (top.onBack) top.onBack(); else top.close(true); return; }
   if (S.me && S.view !== "resumen") { S.viewPushed = false; S.view = "resumen"; S.q = ""; render(); scrollTo(0, 0); }

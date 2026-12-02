@@ -289,3 +289,32 @@ test("la copia de arranque evita escrituras repetidas y descarta guardados de ot
   ejecutar();
   assert.equal(escrituras.length,1);
 });
+
+test("una ventana que se abre mientras el historial retrocede conserva su entrada", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const codigo = html.slice(html.indexOf("const NAV = "),html.indexOf("function setView("));
+  const operaciones = [];
+  let volver, popstate;
+  const {navPush,navSilentBack} = runInNewContext(codigo + "\n({navPush,navSilentBack})",{
+    history:{
+      pushState:() => operaciones.push("apilar"),
+      go:n => operaciones.push(n)
+    },
+    addEventListener:(evento,fn) => { if (evento === "popstate") popstate = fn; },
+    setTimeout:fn => { volver = fn; },
+    clearTimeout:() => { volver = null; }
+  });
+  navPush();
+  navSilentBack();
+  volver();
+  navPush();
+  assert.deepEqual(operaciones,["apilar",-1]);
+  popstate();
+  assert.deepEqual(operaciones,["apilar",-1,"apilar"]);
+  navSilentBack();
+  volver();
+  navPush();
+  navSilentBack();
+  popstate();
+  assert.deepEqual(operaciones,["apilar",-1,"apilar",-1]);
+});
