@@ -791,6 +791,10 @@ test("una lectura correcta sin intención distingue pérdida, primera activació
   await pc.almacenAvisos.cambiar(() => undefined);
   await pc.legado();
   const trasBaja = pc.abrir();
+  pc.cambiarUsuario(null);
+  await trasBaja.cambiarSesion(null,false);
+  assert.equal(await pc.almacenAvisos.leer(),undefined);
+  pc.cambiarUsuario("ana");
   await trasBaja.cambiarSesion("ana",false);
   assert.equal(trasBaja.estado().estado,"apagado");
   assert.equal(await pc.almacenAvisos.leer(),undefined);

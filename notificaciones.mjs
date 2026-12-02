@@ -307,7 +307,7 @@ export function crearNotificaciones({sesion,app,datos,actualizar,version,cargarM
     const legado = await leerVinculo().catch(() => null);
     const generacion = crypto.randomUUID();
     const actual = await almacen.cambiar(anterior => {
-      if (gen !== revision || anterior && anterior.uid !== id || esperada && anterior?.generacion !== esperada.generacion)
+      if (gen !== revision || conservar && !anterior || anterior && anterior.uid !== id || esperada && anterior?.generacion !== esperada.generacion)
         return anterior;
       const dispositivo = anterior?.id || (legado?.uid === id && legado.id) || idDispositivo();
       return {uid:id,id:dispositivo,generacion,habilitado:conservar && !!(anterior?.habilitado || !anterior && legado?.uid === id),
@@ -418,7 +418,7 @@ export function crearNotificaciones({sesion,app,datos,actualizar,version,cargarM
     evento(id ? "sesion-restaurada" : "sesion-ausente",{etapa:"sesion"});
     if (compatible() && (!id || previo && previo !== id)) {
       try {
-        const anterior = await almacen.leer() || await leerVinculo();
+        const anterior = await almacen.leer();
         if (gen === revision && anterior?.uid && anterior.habilitado !== false && (!id || anterior.uid === previo))
           await retirar(anterior.uid,{conservar:true,esperada:anterior,gen});
       } catch (error) { evento("almacen-error",{etapa:"almacen",codigo:codigoSeguro(error)}); }
