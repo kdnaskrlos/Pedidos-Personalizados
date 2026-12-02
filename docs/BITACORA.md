@@ -1,6 +1,14 @@
 # Bitácora de Pedidos Personalizados
 
-## 2026-12-02 · Candidata v3.70.15
+## 2026-12-02 · Candidata v3.70.16
+
+- Reutiliza miniaturas disponibles antes de terminar el render y conserva la carga diferida de referencias nuevas. Los originales y las miniaturas tienen presupuestos independientes dentro de los mismos 8 MiB totales. Caché PWA `pedidos-v195`. [Causa y pruebas](miniaturas-v3.70.16.md)
+
+## 2026-12-02 · v3.70.15 publicada
+
+- El PR #23 se integró en `58b70e5`. GitHub Pages sirve v3.70.15 con caché `pedidos-v194`. [Sitio](https://kdnaskrlos.github.io/Pedidos-Personalizados/)
+
+## Desarrollo de v3.70.15
 
 ### Revisión del PR #23
 

@@ -424,3 +424,37 @@ test("una ventana que se abre mientras el historial retrocede conserva su entrad
   popstate();
   assert.deepEqual(operaciones,["apilar",-1,"apilar",-1]);
 });
+
+test("los originales y las miniaturas mantienen presupuestos independientes", async () => {
+  const {crearCacheFotos} = await import("../fotos-cache.mjs");
+  const lecturas = [];
+  const fotos = crearCacheFotos(async id => { lecturas.push(id); return id === "historica_m" ? "" : "1234"; },
+    {maxBytes:32,maxEntradas:4,miniaturas:{maxBytes:16,maxEntradas:2}});
+  for (const id of ["uno_m","dos_m","uno","dos","tres"]) await fotos.obtener(id);
+  assert.equal(fotos.enMemoria("uno"),undefined);
+  assert.equal(fotos.enMemoria("uno_m"),"1234");
+  await fotos.obtener("historica_m");
+  assert.equal(fotos.enMemoria("historica_m"),"");
+  assert.equal(fotos.enMemoria("dos_m"),undefined);
+  assert.equal(fotos.enMemoria("tres"),"1234");
+  await fotos.obtener("uno_m");
+  assert.deepEqual(lecturas,["uno_m","dos_m","uno","dos","tres","historica_m"]);
+  fotos.limpiar();
+  assert.equal(fotos.enMemoria("uno_m"),undefined);
+  assert.equal(fotos.enMemoria("tres"),undefined);
+});
+
+test("reconstruir una vista durante una lectura de foto reutiliza su resultado", async () => {
+  const {crearCacheFotos} = await import("../fotos-cache.mjs");
+  let resolver, lecturas = 0;
+  const fotos = crearCacheFotos(() => { lecturas++; return new Promise(r => { resolver = r; }); });
+  const control = new AbortController();
+  const anterior = fotos.obtener("referencia_m",{signal:control.signal});
+  await Promise.resolve();
+  control.abort();
+  resolver("resultado");
+  await anterior;
+  assert.equal(fotos.enMemoria("referencia_m"),"resultado");
+  assert.equal(await fotos.obtener("referencia_m"),"resultado");
+  assert.equal(lecturas,1);
+});
