@@ -545,6 +545,7 @@ table.mx{border-collapse:collapse;width:100%;font-size:13px}
 /* tarjeta de pedido compacta (v2.17) */
 .oc2{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:12px;padding:10px 12px;cursor:pointer;min-width:0}
 .oc2:hover{border-color:color-mix(in srgb,var(--c) 45%,var(--line));border-left-color:var(--c)}
+.col-extensa .oc2{content-visibility:auto;contain-intrinsic-block-size:auto 71px}
 .oc2-img{width:44px;height:44px;border-radius:9px;object-fit:cover;background:var(--surface-2);flex:none}
 .oc2-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .oc2-top{display:flex;align-items:center;gap:6px;min-width:0}
@@ -2435,7 +2436,7 @@ function viewPedidos(a, pr){
   const listas = Object.fromEntries(tipos.map(t => [t,filtrar(t)]));
   const col = t => {
     const l = listas[t], T = TIPOS[t];
-    return `<section class="col ${S.tab === t ? "" : "off"}" style="--c:${T.c}">
+    return `<section class="col ${S.tab === t ? "" : "off"}${l.length > 1000 ? " col-extensa" : ""}" style="--c:${T.c}">
       <div class="colhead tint"><span class="chip">${I(T.icon)}</span><h2>${T.label}</h2><span class="n">${l.length}</span><button class="btn sm add" data-act="nuevo" data-tipo="${t}">${I("plus")}Nuevo</button></div>
       ${l.length ? l.map(cardHTML).join("") : `<div class="empty">${S.q ? "Sin resultados para la búsqueda" : "No hay pedidos en esta lista"}</div>`}
     </section>`;
