@@ -9,6 +9,7 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
   const maxMiniaturas = Math.max(1,concurrencia - 2);
   let activas = 0, generacion = 0;
   const vigente = tarea => tarea.generacion === generacion && pendientes.get(tarea.clave) === tarea;
+  const hayCupo = prioridad => activas < (prioridad < 2 ? concurrencia : maxMiniaturas);
 
   function guardar(clave,valor) {
     // Conservador para strings UTF-16. No incluye memoria de decodificación.
@@ -42,8 +43,8 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
       cola.sort((a,b) => a.prioridad - b.prioridad);
       const tarea = cola[0];
       // Reserva capacidad para abrir el original y anticipar la siguiente
-      // referencia aunque las miniaturas visibles ya se estén cargando.
-      if (tarea.prioridad >= 2 && activas >= maxMiniaturas) return;
+      // referencia aunque el listado ya esté cargando miniaturas.
+      if (!hayCupo(tarea.prioridad)) return;
       cola.shift();
       if (!vigente(tarea) || !tarea.senales.some(s => !s?.aborted)) {
         if (vigente(tarea)) pendientes.delete(tarea.clave);
@@ -77,13 +78,14 @@ export function crearCacheFotos(leer,{maxBytes = 8 * 1024 ** 2,maxEntradas = 256
       // Solo importa si queda algún consumidor. Una lectura sin señal no caduca.
       existente.senales = existente.senales.filter(s => !s?.aborted);
       if (!existente.senales.includes(signal)) existente.senales.push(signal);
+      if (hayCupo(existente.prioridad)) continuar();
       return existente.promesa;
     }
     const tarea = {clave,generacion,prioridad,senales:[signal]};
     tarea.promesa = new Promise((resolve,reject) => Object.assign(tarea,{resolve,reject}));
     pendientes.set(clave,tarea);
     cola.push(tarea);
-    continuar();
+    if (hayCupo(prioridad)) continuar();
     return tarea.promesa;
   }
 

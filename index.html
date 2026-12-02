@@ -1286,7 +1286,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.17";
+const VERSION = "v3.70.18";
 const tiemposArranque = {};
 const duracionesArranque = {};
 function marcarArranque(etapa,ms){ tiemposArranque[etapa] ??= ms ?? performance.now(); }
@@ -3238,11 +3238,10 @@ function overlay(el){
     if (!fromPop) navSilentBack();
     if (![...document.querySelectorAll(".ov,.dp-ov,.lbx,.tsplit")].some(x => x !== el && !x._cerrando)) document.body.style.overflow = "";
     // Salida: la ventana baja y se desvanece antes de quitarse
-    const quitar = () => { el.remove(); depurarMiniaturas(); };
-    if (MENOS_MOV) return quitar();
+    if (MENOS_MOV) return el.remove();
     const c = caja(); if (c) c.animate([{opacity:1, transform:"none"}, {opacity:0, transform:"translateY(14px) scale(.985)"}], {duration:120, easing:"ease-in", fill:"forwards"});
-    el.animate([{opacity:1}, {opacity:0}], {duration:130, easing:"ease-in", fill:"forwards"}).onfinish = quitar;
-    setTimeout(() => el.isConnected && quitar(), 400);
+    el.animate([{opacity:1}, {opacity:0}], {duration:130, easing:"ease-in", fill:"forwards"}).onfinish = () => el.remove();
+    setTimeout(() => el.isConnected && el.remove(), 400);
   };
   return el;
 }
@@ -3589,74 +3588,19 @@ async function loadMini(id,opciones){
   return await consultarFoto(id + "_m",opciones) || await leerImagen(id,opciones);
 }
 
-const fotosObservadas = new Map();
-const miniaturasVistas = new Map();
-let pesoMiniaturasVistas = 0;
-const limiteMiniaturasVistas = 12 * 1024 ** 2;
-
-function olvidarMiniatura(id) {
-  const entrada = miniaturasVistas.get(id);
-  if (!entrada) return;
-  pesoMiniaturasVistas -= entrada.peso;
-  miniaturasVistas.delete(id);
+const miniaturasPendientes = new Map();
+function cancelarMiniatura(img,control) {
+  control.abort();
+  miniaturasPendientes.delete(img);
 }
-function depurarMiniaturas() {
-  // Un nodo separado de la página puede seguir apuntando al listado anterior.
-  for (const {img} of miniaturasVistas.values()) if (!img.isConnected) img.remove();
-}
-function mostrarMiniatura(img,src,disponible) {
-  if (disponible) {
-    img.decoding = "sync";
-    img.loading = "lazy";
-  }
-  img.addEventListener("load",() => {
-    if (!img.isConnected || img.getAttribute("src") !== src || !sesionFotosValida()) return;
-    const peso = img.naturalWidth * img.naturalHeight * 4;
-    if (!peso || peso > limiteMiniaturasVistas) return;
-    const id = img.dataset.mini;
-    olvidarMiniatura(id);
-    miniaturasVistas.set(id,{img,peso});
-    pesoMiniaturasVistas += peso;
-    while (pesoMiniaturasVistas > limiteMiniaturasVistas || miniaturasVistas.size > 64)
-      olvidarMiniatura(miniaturasVistas.keys().next().value);
-  },{once:true});
-  img.src = src;
-}
-function reponerMiniatura(destino) {
-  const id = destino.dataset.mini, entrada = miniaturasVistas.get(id);
-  if (!entrada) return false;
-  const {img} = entrada;
-  if (img.isConnected) return false; // Puede seguir visible debajo de una ventana.
-  for (const {name} of [...img.attributes]) {
-    if (name !== "src" && !destino.hasAttribute(name)) img.removeAttribute(name);
-  }
-  for (const {name,value} of destino.attributes) {
-    if (name !== "decoding" && img.getAttribute(name) !== value) img.setAttribute(name,value);
-  }
-  img.decoding = "sync";
-  destino.replaceWith(img);
-  miniaturasVistas.delete(id);
-  miniaturasVistas.set(id,entrada);
-  return true;
-}
-const observadorFotos = typeof IntersectionObserver === "function" ? new IntersectionObserver(entradas => {
-  for (const entrada of entradas) if (entrada.isIntersecting) cargarMiniVisible(entrada.target);
-},{rootMargin:"160px"}) : null;
 function liberarFotos(root) {
-  depurarMiniaturas();
-  for (const [img,control] of fotosObservadas) {
-    if (img.isConnected && !root?.contains(img)) continue;
-    observadorFotos?.unobserve(img);
-    control.abort();
-    fotosObservadas.delete(img);
+  for (const [img,control] of miniaturasPendientes) {
+    if (!img.isConnected || root?.contains(img)) cancelarMiniatura(img,control);
   }
 }
 function retirarMiniaturas(referencias) {
-  for (const [img,control] of fotosObservadas) {
-    if (referencias && !referencias.has(img.dataset.mini)) continue;
-    observadorFotos?.unobserve(img);
-    control.abort();
-    fotosObservadas.delete(img);
+  for (const [img,control] of miniaturasPendientes) {
+    if (!referencias || referencias.has(img.dataset.mini)) cancelarMiniatura(img,control);
   }
   for (const img of document.querySelectorAll("img[data-mini][src]")) {
     if (!referencias || referencias.has(img.dataset.mini)) img.removeAttribute("src");
@@ -3666,45 +3610,47 @@ function invalidarReferencias(referencias) {
   for (const id of referencias) {
     fotoCache.invalidar(id);
     fotoCache.invalidar(id + "_m");
-    olvidarMiniatura(id);
   }
   retirarMiniaturas(referencias);
 }
 function limpiarFotos() {
   fotoCache.limpiar();
-  miniaturasVistas.clear();
-  pesoMiniaturasVistas = 0;
   retirarMiniaturas();
 }
-async function cargarMiniVisible(img){
-  const control = fotosObservadas.get(img);
-  observadorFotos?.unobserve(img);
-  if (!control) return;
+async function cargarMiniatura(img) {
+  const control = new AbortController();
+  miniaturasPendientes.set(img,control);
   try {
-    if (!img.isConnected) return;
     const src = await loadMini(img.dataset.mini,{signal:control.signal});
-    if (img.isConnected && !control.signal.aborted && /^data:image\//.test(src)) mostrarMiniatura(img,src,false);
-  } catch { /* Se conserva el espacio; un render posterior puede reintentar. */ }
-  finally { if (fotosObservadas.get(img) === control) fotosObservadas.delete(img); }
+    if (src && img.isConnected && !control.signal.aborted) img.src = src;
+  } catch { /* Una vista posterior puede reintentar los fallos transitorios. */ }
+  finally { if (miniaturasPendientes.get(img) === control) miniaturasPendientes.delete(img); }
 }
-function loadFotos(root){
+function loadFotos(root) {
   liberarFotos();
   if (!sesionFotosValida()) return;
-  root.querySelectorAll("img[data-mini]:not([src])").forEach(img => {
-    if (fotosObservadas.has(img)) return;
-    if (reponerMiniatura(img)) return;
+  const porCargar = [];
+  for (const img of root.querySelectorAll("img[data-mini]:not([src])")) {
+    if (miniaturasPendientes.has(img)) continue;
     const id = img.dataset.mini;
     const mini = fotoCache.enMemoria(id + "_m");
     const src = mini === "" ? fotoCache.enMemoria(id) : mini;
     if (src) {
-      mostrarMiniatura(img,src,true);
-      return;
-    }
-    if (src === "") return;
-    fotosObservadas.set(img,new AbortController());
-    if (observadorFotos) observadorFotos.observe(img);
-    else cargarMiniVisible(img);
-  });
+      img.decoding = "sync";
+      img.src = src;
+    } else if (src === undefined) porCargar.push(img);
+  }
+  if (!porCargar.length) return;
+  // Ambas columnas visibles deben avanzar aunque la primera sea muy larga.
+  // Todo el listado entra en la cola en este dibujo, sin esperar al desplazamiento.
+  const cerca = [], resto = [];
+  for (const img of porCargar) {
+    const {top,bottom} = (img.closest(".oc2") || img).getBoundingClientRect();
+    if (bottom > top && bottom > 0 && top < innerHeight) cerca.push({img,top});
+    else resto.push(img);
+  }
+  cerca.sort((a,b) => a.top - b.top).forEach(({img}) => cargarMiniatura(img));
+  resto.forEach(cargarMiniatura);
 }
 function loadImage(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file); const i = new Image(); i.onload = () => { URL.revokeObjectURL(u); res(i); }; i.onerror = e => { URL.revokeObjectURL(u); rej(e); }; i.src = u; }); }
 // Comprime en WebP si el navegador puede (más liviano con la misma calidad); si no, JPEG
@@ -3748,7 +3694,7 @@ async function toDataURL(file){
   // no un motivo para rechazar una referencia válida excepcional.
   if (!data.startsWith("data:image/") || data.length > 600_000)
     throw new Error("La foto excede el tamaño permitido");
-  return {data, mini:await dibujar(img, 240, .6)};
+  return {data, mini:await dibujar(img, 240, .7)};
 }
 async function prepararFoto(file, im, form){
   const foto = {id:crypto.randomUUID(), ...await toDataURL(file)};

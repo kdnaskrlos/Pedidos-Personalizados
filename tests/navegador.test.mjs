@@ -1559,6 +1559,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       await caches.open("pedidos-v193");
       await caches.open("pedidos-v194");
       await caches.open("pedidos-v195");
+      await caches.open("pedidos-v196");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1572,7 +1573,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v196") && !["pedidos-v192","pedidos-v193","pedidos-v194","pedidos-v195"].some(clave => claves.includes(clave));
+      return claves.includes("pedidos-v197") && !["pedidos-v192","pedidos-v193","pedidos-v194","pedidos-v195","pedidos-v196"].some(clave => claves.includes(clave));
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1599,7 +1600,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await visible(page.getByText("Historial copiado.",{exact:true}));
     const copia = await page.evaluate(() => window.textoCopiado);
     assert.match(copia,/v3\.70\.12 · suspension/);
-    assert.match(copia,/v3\.70\.17 · worker-actualizado/);
+    assert.match(copia,/v3\.70\.18 · worker-actualizado/);
     assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();
@@ -1731,7 +1732,7 @@ test("Ajustes copia solo tiempos y estado local en el diagnóstico de arranque",
     await page.getByRole("button",{name:"Diagnóstico de arranque",exact:true}).click();
     const informe = page.getByRole("textbox",{name:"Tiempos de arranque"});
     const texto = await informe.inputValue();
-    assert.match(texto,/^Pedidos v3\.70\.17\nSin conexión al consultar/);
+    assert.match(texto,/^Pedidos v3\.70\.18\nSin conexión al consultar/);
     for (const fase of ["Antes de Auth","Restauración de sesión","Lectura de copia local",
       "Deserialización de copia local","Primer render","Espera del snapshot local"]) {
       assert.match(texto,new RegExp("^"+fase+" · \\d+ ms$","m"));
@@ -1782,7 +1783,8 @@ test("el visor abre con miniatura y cancela referencias alejadas al navegar o ce
             img.onload = () => resolve([img.naturalWidth,img.naturalHeight]);
             img.onerror = reject; img.src = src;
           })));
-          resultados.push({formato,anterior:anterior.length,peso:data.length,mini:mini.length,dimensiones,
+          const calidadMini = mini === await dibujar(await loadImage(entrada),240,.7);
+          resultados.push({formato,anterior:anterior.length,peso:data.length,mini:mini.length,dimensiones,calidadMini,
             mime:data.split(";")[0],mimeMini:mini.split(";")[0]});
         }
         return resultados;
@@ -1818,6 +1820,7 @@ test("el visor abre con miniatura y cancela referencias alejadas al navegar o ce
       assert.ok(Math.max(...c.dimensiones[0]) <= 1200);
       assert.equal(Math.max(...c.dimensiones[1]),240);
       assert.ok(c.mini < c.peso);
+      assert.equal(c.calidadMini,true);
     }
     await page.evaluate(() => window.abrirVisorPrueba());
     const visor = page.getByRole("dialog",{name:"Referencias"});
@@ -1842,16 +1845,18 @@ test("el visor abre con miniatura y cancela referencias alejadas al navegar o ce
 
 test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar referencia o sesión", {timeout:30000}, async () => {
   const {server,url} = await appDePrueba(`
-    const lecturas = [], observadas = [];
+    const lecturas = [];
+    let entregar;
+    const espera = new Promise(resolve => { entregar = resolve; });
     const foto = ancho => "data:image/svg+xml;base64," +
       btoa('<svg xmlns="http://www.w3.org/2000/svg" width="' + ancho + '" height="100"/>');
     const anchos = {nueva_m:240,editada_m:180,historica:700};
     leerFoto = async ref => {
       lecturas.push([S.uid,ref.id]);
       const ancho = S.uid === "leo" && ref.id === "nueva_m" ? 120 : anchos[ref.id];
+      await espera;
       return {data:() => ({data:ancho ? foto(ancho) : ""})};
     };
-    observadorFotos.observe = img => observadas.push(img.dataset.mini);
     const pedidos = {
       p:{_id:"p",tipo:"personalizado",codigo:"P-0001",estado:"pendiente",tema:"Horizonte",cliente:{nombre:"Prueba Uno"},
         creadoPor:"ana",fechaEntrega:"2027-01-03",items:[],imagenes:["nueva"]},
@@ -1867,8 +1872,8 @@ test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar ref
     };
     window.miniPrueba = {
       pintar,
-      cargar:id => cargarMiniVisible(document.querySelector('#app img[data-mini="' + id + '"]')),
-      estado:() => ({lecturas,observadas}),
+      entregar,
+      estado:() => lecturas,
       editar:() => {
         invalidarReferencias(new Set(["nueva"]));
         S.pedidos = {...pedidos,p:{...pedidos.p,imagenes:["editada"]}};
@@ -1897,22 +1902,20 @@ test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar ref
       const page = await navegador.newPage({...opciones,reducedMotion:"reduce"});
       await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
       await page.goto(url);
-      await page.waitForFunction(() => !!window.miniPrueba);
-      assert.deepEqual(await page.evaluate(() => miniPrueba.estado().lecturas),[]);
+      await page.waitForFunction(() => window.miniPrueba?.estado().length === 2);
       assert.equal(await page.locator('#app img[data-mini="nueva"]').getAttribute("src"),null);
-      await page.evaluate(async () => { await miniPrueba.cargar("nueva"); await miniPrueba.cargar("historica"); });
-      await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 240);
-      const resultados = await page.evaluate(() => {
-        const imgOriginal = document.querySelector('img[data-mini="nueva"]');
-        const resultados = [];
-        for (const vista of ["resumen","avisos","resumen"]) {
-          miniPrueba.pintar(vista);
-          resultados.push({src:Object.fromEntries(miniPrueba.pintar("pedidos")),
-            reusada:imgOriginal === document.querySelector('img[data-mini="nueva"]')});
-        }
-        return resultados;
+      await page.evaluate(() => {
+        miniPrueba.pintar("avisos");
+        miniPrueba.pintar("pedidos");
+        miniPrueba.entregar();
       });
-      assert.deepEqual(resultados,Array.from({length:3},() => ({src:{nueva:true,historica:true},reusada:true})));
+      await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 240 &&
+        document.querySelector('img[data-mini="historica"]')?.naturalWidth === 700);
+      const resultados = await page.evaluate(() => ["resumen","avisos","resumen"].map(vista => {
+        miniPrueba.pintar(vista);
+        return Object.fromEntries(miniPrueba.pintar("pedidos"));
+      }));
+      assert.deepEqual(resultados,Array.from({length:3},() => ({nueva:true,historica:true})));
       const anchoAlDibujar = await page.evaluate(() => new Promise(resolve => {
         miniPrueba.pintar("avisos");
         miniPrueba.pintar("pedidos");
@@ -1928,21 +1931,19 @@ test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar ref
       await oculto(page.locator('#app img[data-mini="nueva"]'));
       await page.locator('[data-filtro="pendientes"]:visible').click();
       await visible(page.locator('#app img[data-mini="nueva"][src]'));
-      assert.deepEqual(await page.evaluate(() => miniPrueba.estado()),{
-        lecturas:[["ana","nueva_m"],["ana","historica_m"],["ana","historica"]],
-        observadas:["nueva","historica"]
-      });
+      assert.deepEqual(await page.evaluate(() => miniPrueba.estado()),
+        [["ana","nueva_m"],["ana","historica_m"],["ana","historica"]]);
       const editada = await page.evaluate(() => Object.fromEntries(miniPrueba.editar()));
       assert.deepEqual(editada,{editada:false,historica:true});
-      await page.evaluate(() => miniPrueba.cargar("editada"));
       await page.waitForFunction(() => document.querySelector('img[data-mini="editada"]')?.naturalWidth === 180);
       const cambio = await page.evaluate(() => Object.fromEntries(miniPrueba.cambioAuth()));
       assert.deepEqual(cambio,{editada:false,historica:false});
       const otra = await page.evaluate(() => Object.fromEntries(miniPrueba.otraCuenta()));
       assert.deepEqual(otra,{nueva:false,historica:false});
-      await page.evaluate(() => miniPrueba.cargar("nueva"));
-      await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 120);
-      assert.deepEqual((await page.evaluate(() => miniPrueba.estado().lecturas)).slice(3),[["ana","editada_m"],["leo","nueva_m"]]);
+      await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 120 &&
+        document.querySelector('img[data-mini="historica"]')?.naturalWidth === 700);
+      assert.deepEqual((await page.evaluate(() => miniPrueba.estado())).slice(3),
+        [["ana","editada_m"],["leo","nueva_m"],["leo","historica_m"],["leo","historica"]]);
       await page.close();
     }
   } finally { await navegador?.close(); server.close(); }
@@ -1982,7 +1983,7 @@ test("miniaturas de 100 y 500 pedidos aparecen durante la transición y se conse
       ctx.putImageData(datos,0,0);
       ctx.fillStyle = "#dd16b6"; ctx.fillRect(85,85,70,70);
       ctx.fillStyle = "#f4ede2"; ctx.font = "bold 28px sans-serif"; ctx.fillText(formato(i),12,38);
-      const src = lienzo.toDataURL("image/webp",.6);
+      const src = lienzo.toDataURL("image/webp",.7);
       return {data:() => ({data:src})};
     };
     Object.assign(S,{sistema:{iniciado:true},me:{activo:true,rol:"admin",nombre:"Ana de prueba"},
@@ -2014,8 +2015,6 @@ test("miniaturas de 100 y 500 pedidos aparecen durante la transición y se conse
         }
         const total = [...lecturas.values()].reduce((a,b) => a+b,0);
         return {total,distintas:lecturas.size,visitadas:visitadas.size,retenidas,bytes,
-          nodos:typeof miniaturasVistas === "undefined" ? 0 : miniaturasVistas.size,
-          bytesNodos:typeof pesoMiniaturasVistas === "undefined" ? 0 : pesoMiniaturasVistas,
           heap:performance.memory?.usedJSHeapSize};
       },
       animar: () => { S.view = "avisos"; doRender(); S.filtro = "pendientes"; S.tab = "personalizado"; S.view = "pedidos"; doRender(); }
@@ -2035,7 +2034,10 @@ test("miniaturas de 100 y 500 pedidos aparecen durante la transición y se conse
       const cdp = await page.context().newCDPSession(page);
       await page.goto(url + "?pedidos=" + n);
       await page.waitForFunction(() => window.labFotos && document.querySelector('img[data-mini="ref0"]')?.naturalWidth);
-      assert.ok(await page.evaluate(() => labFotos.lecturas()) < n);
+      // Ambos tipos del filtro actual se solicitan aunque estén fuera de pantalla.
+      await page.waitForFunction(n => labFotos.lecturas() === n / 2 &&
+        [...document.querySelectorAll(".col:not(.off) img[data-mini]")].every(img => img.naturalWidth),n);
+      assert.equal(await page.evaluate(() => scrollY),0);
       await page.evaluate(() => labFotos.recorrer());
       await cdp.send("HeapProfiler.collectGarbage");
       const antes = await page.evaluate(() => labFotos.resumen());
