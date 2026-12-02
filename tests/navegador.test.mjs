@@ -1556,6 +1556,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       window.conexionAvisos.close();
       if (!(await globalThis.almacenAvisos.leer()).habilitado) throw new Error("Se perdió la intención al reabrir IndexedDB.");
       await caches.open("pedidos-v192");
+      await caches.open("pedidos-v193");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1569,7 +1570,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v193") && !claves.includes("pedidos-v192");
+      return claves.includes("pedidos-v194") && !claves.includes("pedidos-v192") && !claves.includes("pedidos-v193");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
