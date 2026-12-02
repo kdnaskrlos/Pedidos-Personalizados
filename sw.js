@@ -1,7 +1,7 @@
 // Permite instalar la app y abrirla al instante, con o sin internet.
 // La cola de pedidos usa IndexedDB y las lecturas guardadas usan la caché de Firebase.
 importScripts("./notificaciones-almacen.js");
-const CACHE = "pedidos-v192";
+const CACHE = "pedidos-v194";
 const LIBS = "libs-v1"; // Firebase y la fuente: archivos con versión fija, se guardan una vez
 // La navegación a la raíz y a index.html comparte una sola copia del HTML.
 const SHELL = ["./index.html", "./config.js", "./pagos.mjs", "./calendario.mjs", "./notas.mjs", "./notificaciones.mjs", "./notificaciones-almacen.js", "./notificaciones-historial.mjs", "./notificaciones-ui.mjs", "./push-config.mjs", "./pedido-export.mjs", "./tallas-resumen.mjs", "./heic.mjs", "./fotos-cache.mjs", "./fonts/plus-jakarta-sans-cyrillic-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-wght-normal.woff2", "./fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2",  "./heic-worker.mjs", "./vendor/libheif-bundle.mjs", "./whatsapp.mjs", "./pedidos-sync.mjs", "./cola-local.mjs", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
@@ -12,7 +12,7 @@ self.addEventListener("activate", e => {
     .then(() => self.clients.claim());
   // También registra la primera actualización desde una página anterior a v3.70.12.
   const historial = Promise.resolve().then(() => globalThis.almacenAvisos.agregarHistorial([{
-    ms:Date.now(),version:"v3.70.14",motivo:"worker-actualizado",etapa:"worker"
+    ms:Date.now(),version:"v3.70.15",motivo:"worker-actualizado",etapa:"worker"
   }])).catch(() => {});
   let plazo;
   const registrar = Promise.race([historial,new Promise(resolve => { plazo = setTimeout(resolve,500); })])

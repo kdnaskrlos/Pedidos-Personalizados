@@ -195,7 +195,7 @@ test("los snapshots incrementales conservan el primer estado válido y alinean t
   let renderizados = 0;
   const ruta = (_,nombre) => nombre;
   const contexto = {
-    S,TIPOS:{personalizado:{},sublimacion:{}},BORRAR:{},NAV:{stack:[]},
+    S,TIPOS:{personalizado:{},sublimacion:{}},BORRAR:{},NAV:{stack:[]},marcarArranque(){},
     perm:() => ({admin:true}),doc:ruta,collection:ruta,
     onSnapshot:(ref,...args) => { listeners.set(ref,typeof args[0] === "function" ? args[0] : args[1]); return () => {}; },
     render:() => renderizados++,alinearContadores:async pedidos => {
@@ -229,6 +229,112 @@ test("los snapshots incrementales conservan el primer estado válido y alinean t
   assert.deepEqual(alineaciones,["P-0001,P-0002","P-0001,P-0120"]);
   notificar([editado],[{type:"removed",doc:a}]);
   assert.deepEqual(Object.keys(S.pedidos),["b"]);
+  let limpiadas = 0, cerradas = 0;
+  contexto.fotoCache = {limpiar:() => limpiadas++};
+  contexto.NAV.stack.push({dataset:{pedidoReferencias:"revocado"},close:() => cerradas++});
+  S.pedidos = {revocado:{imagenes:["foto"]}};
+  runInNewContext(codigo + "\nstartData(true);",contexto);
+  notificar([a],[],{fromCache:true});
+  assert.deepEqual(Object.keys(S.pedidos),["a"]);
+  assert.equal(limpiadas,1);
+  assert.equal(cerradas,1);
+});
+
+test("lee la copia una sola vez tras Auth y valida su propietario antes de usarla", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const fuente = html.slice(html.indexOf('const ARR = "cs-arranque";'),html.indexOf("function borrarArranque()"));
+  const registro = uid => JSON.stringify({uid,me:{activo:true},sistema:{iniciado:true},pedidos:{p:{nota:"x".repeat(17000)}}});
+  const tramos = [];
+  let texto = registro("ana"), lecturas = 0, parseos = 0, fallo = false;
+  const leer = runInNewContext(fuente + "\nleerArranque",{
+    localStorage:{ getItem:() => { lecturas++; if (fallo) throw new Error("Almacenamiento inaccesible"); return texto; }},
+    JSON:{parse:valor => { parseos++; return JSON.parse(valor); }},
+    medirArranque:(fase,operacion)=>{ tramos.push(fase); return operacion(); }
+  });
+  assert.equal(leer(null),null);
+  assert.equal(lecturas,0);
+  assert.equal(leer("ana").uid,"ana");
+  assert.equal(lecturas,1);
+  assert.equal(parseos,1);
+  assert.deepEqual(tramos,["Lectura de copia local","Deserialización de copia local"]);
+  texto = registro("leo");
+  assert.equal(leer("ana"),null);
+  assert.equal(leer("leo").uid,"leo");
+  texto = null;
+  assert.equal(leer("leo"),null);
+  assert.equal(parseos,3);
+  texto = "copia rota";
+  assert.equal(leer("leo"),null);
+  fallo = true;
+  assert.equal(leer("leo"),null);
+});
+
+test("el diagnóstico distingue los tramos del arranque y deja pendientes los snapshots ausentes", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const fuente = html.slice(html.indexOf("function textoDiagnosticoArranque()"),html.indexOf("function abrirDiagnosticoArranque()"));
+  const tiemposArranque = {
+    "Inicio de restauración Auth":100,"Primera respuesta de Auth":145,
+    "Inicio del primer render":160,"Controles preparados":171,
+    "Escucha de pedidos iniciada":150,"Primer snapshot local aplicado":174
+  };
+  const texto = runInNewContext(fuente + "\ntextoDiagnosticoArranque()",{
+    VERSION:"prueba",S:{online:false},tiemposArranque,
+    duracionesArranque:{"Lectura de copia local":2,"Deserialización de copia local":7}
+  });
+  for (const [etapa,ms] of [["Antes de Auth",100],["Restauración de sesión",45],["Primer render",11],
+    ["Lectura de copia local",2],["Deserialización de copia local",7],["Espera del snapshot local",24]])
+    assert.ok(texto.includes(etapa+" · "+ms+" ms"));
+  assert.equal(texto.includes("Espera del snapshot del servidor"),false);
+});
+
+test("Auth se adelanta solo en móvil sin worker y con una configuración válida", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const cabeza = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map(([,codigo])=>codigo).find(codigo=>codigo.includes('pedidos-inicio-auth'));
+  assert.ok(cabeza);
+  const ejecutar = async ([enLinea,worker,puntero,workerStart=0],apiKey) => {
+    const llamadas = [], app = {};
+    const modulos = [
+      {firebaseConfig:{apiKey}},
+      {initializeApp:()=>{ llamadas.push("app"); return app; }},
+      {getAuth:instancia=>{ assert.equal(instancia,app); llamadas.push("auth"); }}
+    ];
+    let importaciones = 0, consultasWorker = 0;
+    await runInNewContext(cabeza.replaceAll("import(","cargar("),{
+      navigator:{onLine:enLinea,get serviceWorker(){ consultasWorker++; return {controller:worker}; }},
+      matchMedia:consulta=>({matches:consulta === "(pointer: coarse)" && puntero}),
+      cargar:()=>Promise.resolve(modulos[importaciones++]),
+      performance:{mark:nombre=>llamadas.push(nombre),getEntriesByType:()=>[{workerStart}]}
+    });
+    return {importaciones,llamadas,consultasWorker};
+  };
+  assert.deepEqual(await ejecutar([true,false,true],"simulada"),{
+    importaciones:3,llamadas:["app","pedidos-inicio-auth","auth"],consultasWorker:1
+  });
+  assert.deepEqual(await ejecutar([true,false,true],"PEGA-TU-CLAVE"),{importaciones:3,llamadas:[],consultasWorker:1});
+  assert.deepEqual(await ejecutar([true,true,true],"simulada"),{importaciones:0,llamadas:[],consultasWorker:1});
+  for (const caso of [[false,false,true],[true,false,false],[true,true,true,15]])
+    assert.deepEqual(await ejecutar(caso,"simulada"),{importaciones:0,llamadas:[],consultasWorker:0});
+});
+
+test("las alertas calculan una sola vez cada fecha con los mismos límites", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const fuente = html.slice(html.indexOf("let alertasFuente"),html.indexOf("let renderQ"));
+  const hoy = Date.parse("2026-12-02T00:00:00Z");
+  const S = {pedidos:[
+    {fechaEntrega:"2026-12-01"},{fechaEntrega:"2026-12-05"},{fechaEntrega:"2026-12-05"},
+    {fechaEntrega:"2026-12-06"},{estado:"listo",avisado:true,avisadoEn:"2026-11-25",posponerHasta:"2026-12-05"},
+    {estado:"listo",avisado:true,avisadoEn:"2026-11-25"}
+  ]};
+  const parseadas = [], config = {dias:3,diasRetiro:3};
+  const alertas = runInNewContext(fuente + "\nalertas",{
+    S,cfg:()=>config,pedidosList:()=>S.pedidos,Date:{now:()=>hoy,parse:Date.parse},
+    today0:()=>new Date(hoy),parseYmd:fecha=>{ parseadas.push(fecha); return Date.parse(fecha); }
+  });
+  const vista = alertas();
+  assert.deepEqual([vista.pend.length,vista.vencidos.length,vista.proximos.length,vista.sinRetirar,vista.retiro.length],[4,1,2,2,1]);
+  assert.deepEqual(parseadas,["2026-12-01","2026-12-05","2026-12-06"]);
+  assert.equal(alertas(),vista);
 });
 
 test("una miniatura en espera deja capacidad para abrir el original", async () => {

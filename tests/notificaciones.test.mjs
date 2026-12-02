@@ -157,14 +157,14 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
     await espera;
   };
   runInNewContext(await readFile(new URL("../sw.js",import.meta.url),"utf8"),{self,location:url,URL,setTimeout,clearTimeout,importScripts() {},
-    almacenAvisos:{leer:async () => intencion},caches:{open:async () => cache,keys:async () => ["pedidos-v191","pedidos-v192","pedidos-push-v1","libs-v1"],
+    almacenAvisos:{leer:async () => intencion},caches:{open:async () => cache,keys:async () => ["pedidos-v192","pedidos-v193","pedidos-v194","pedidos-push-v1","libs-v1"],
     delete:async clave => { borradas.push(clave); }}});
   const datos = {app:"pedidos",uid:"uid123",dispositivo:"id-1",evento:"e1",pedidoId:"p-1",titulo:"Actualizado",cuerpo:"Ana modificó un pedido."};
   await lanzar("push",{data:{json:() => ({data:datos})}});
   assert.equal(mostrados.length,0);
   vinculos.set(binding,{json:async () => ({uid:"uid123",id:"id-1"})});
   await lanzar("activate",{});
-  assert.deepEqual(borradas,["pedidos-v191"]);
+  assert.deepEqual(borradas,["pedidos-v192","pedidos-v193"]);
   await lanzar("push",{data:{json:() => ({data:datos})}});
   assert.equal(mostrados.length,0);
   intencion = {uid:datos.uid,id:datos.dispositivo,habilitado:true,entrega:true};
@@ -202,7 +202,7 @@ test("el shell del worker usa su propia versión de HTML y módulos sin revalida
   runInNewContext(await readFile(new URL("../sw.js",import.meta.url),"utf8"),{
     self:{location,addEventListener:(tipo,fn) => { handlers[tipo] = fn; }},location,URL,importScripts() {},
     caches:{open:async clave => {
-      assert.equal(clave,"pedidos-v192");
+      assert.equal(clave,"pedidos-v194");
       return {match:async (ruta,{ignoreSearch}) => {
         consultas.push(typeof ruta === "string" ? ruta : new URL(ruta.url).pathname);
         assert.equal(ignoreSearch,true);
@@ -844,7 +844,7 @@ test("la suscripción al perfil se restablece tras un fallo temporal y se cancel
     codigoSeguroAvisos:e => e.code,
     pushPedidos:{evento:n => eventos.push(n),invalidarSesion:async (uid,conservar) => { assert.equal(conservar,true); },
       cambiarSesion:async () => {},renovar(){}},
-    limpiarDatos(){},borrarArranque(){},route(){},startData(){},actualizarPendientes(){},sincronizarPendientes(){}
+    limpiarDatos(){},borrarArranque(){},route(){},startData(){},actualizarPendientes(){},sincronizarPendientes(){},marcarArranque(){}
   });
   const correr = () => { const [id,fn] = [...temporizadores][0]; temporizadores.delete(id); fn(); };
   const perfil = fromCache => ({exists:() => true,data:() => ({activo:true}),metadata:{fromCache}});

@@ -1,10 +1,24 @@
 # Bitácora de Pedidos Personalizados
 
-## 2026-12-02 · Candidata v3.70.14
+## 2026-12-02 · Candidata v3.70.15
+
+### Revisión del PR #23
+
+- Se retira el parseo anticipado de la copia de pedidos. La lectura y la deserialización se ejecutan una sola vez tras confirmar el UID. Se mantiene la escritura ociosa de copias de v3.70.14.
+- Ajustes muestra las fases anteriores a Auth, restauración de sesión, lectura, deserialización, render y snapshots. Se conserva la versión v3.70.15 y se renueva el shell a `pedidos-v194` para actualizar instalaciones de pruebas del mismo PR.
+- Diez rondas alternadas por escenario conservaron las mejoras en frío de los tres perfiles móviles. Con caché, las diferencias pareadas quedaron entre −11 y +7 ms. La demora offline del perfil de gama baja no se repitió frente al control de código idéntico. Queda pendiente medir en el teléfono. [Auditoría](rendimiento-v3.70.15.md#revisión-de-las-regresiones-de-reapertura)
+
+### Primera revisión
+
+- Auditoría de arranque con CPU y red limitadas, cinco repeticiones por escenario y datos ficticios. En móvil en frío, Auth empieza a restaurar la sesión mientras carga Firestore. Se aprovecha el tiempo ocioso para preparar la copia local y se reutilizan cálculos por fecha. Ajustes ofrece un diagnóstico copiable sin información de clientes. Caché `pedidos-v193`. [Auditoría](rendimiento-v3.70.15.md)
+- Se formalizaron las responsabilidades de ChatGPT, Codex y el propietario. [AGENTS.md](../AGENTS.md)
+- La comparación final completó 240 aperturas por versión y una repetición dirigida de tres casos. La mejora se concentra en el arranque móvil en frío. Las diferencias de reapertura y escritorio requieren comprobación física. [PR #23](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/23)
+
+## 2026-12-02 · v3.70.14 publicada
 
 - Base v3.70.13 publicada, PR #21 fusionado. Revisión estática de arranque: se mantiene la carga diferida y la verificación de cuenta; no se atribuye la lentitud física a una causa sin medirla.
 - Compresión de nuevas referencias y ediciones: lado mayor 1200 px, WebP .72 o JPEG .75, objetivo de 200.000 caracteres Base64 (~150 kB binarios), miniaturas 240 px al .60. Conserva HEIC, historial, permisos y límite de seguridad; no migra fotos existentes.
-- Evita precargar dos veces el mismo HTML, conserva el decodificador HEIC offline y actualiza la caché a `pedidos-v192`. Pruebas de dimensiones, formato, peso, navegación y migración PWA. CI y prueba física pendientes. [Auditoría](rendimiento-v3.70.14.md)
+- Evita precargar dos veces el mismo HTML, conserva el decodificador HEIC offline y actualiza la caché a `pedidos-v192`. GitHub Pages sirve v3.70.14 desde `687c3a139700beeed191f51c8d6c2a7cb35d2573`. [Auditoría](rendimiento-v3.70.14.md)
 
 ## 2026-12-01 · Candidata v3.70.13
 

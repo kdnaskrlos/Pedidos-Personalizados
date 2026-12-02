@@ -15,6 +15,23 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
+<script>
+if (navigator.onLine && matchMedia("(pointer: coarse)").matches &&
+    !performance.getEntriesByType("navigation")[0]?.workerStart && !navigator.serviceWorker?.controller) {
+  Promise.all([
+    import("./config.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js")
+  ]).then(([{firebaseConfig},{initializeApp},{getAuth}]) => {
+    const llave = firebaseConfig?.apiKey;
+    if (!llave || llave.startsWith("PEGA")) return;
+    const app = initializeApp(firebaseConfig);
+    performance.mark("pedidos-inicio-auth");
+    // getAuth devuelve la misma instancia cuando arranca el módulo principal.
+    getAuth(app);
+  }).catch(() => {});
+}
+</script>
 <style>html,body{background:#fff;margin:0}html[data-theme="dark"],html[data-theme="dark"] body{background:#0e1319}</style>
 <script>try{const t=localStorage.getItem("cs-tema");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
@@ -1269,7 +1286,16 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.14";
+const VERSION = "v3.70.15";
+const tiemposArranque = {};
+const duracionesArranque = {};
+function marcarArranque(etapa,ms){ tiemposArranque[etapa] ??= ms ?? performance.now(); }
+function medirArranque(etapa,operacion){
+  if (Object.hasOwn(duracionesArranque,etapa)) return operacion();
+  const inicio = performance.now();
+  try { return operacion(); }
+  finally { duracionesArranque[etapa] = performance.now() - inicio; }
+}
 /* ================= Utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1552,14 +1578,18 @@ const autorAviso = () => ({uid:S.uid,en:serverTimestamp()});
 // Evita saltos al abrir: siempre empieza arriba y no se restaura un desplazamiento viejo
 try { history.scrollRestoration = "manual"; } catch(e) {}
 function boot(){
-  if (!firebaseConfig || !firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("PEGA")) return gateMsg("lock", "Falta conectar Firebase", "Abre el archivo config.js del repositorio y pega los datos de tu proyecto de Firebase. Los pasos están en GUIA.md.");
+  marcarArranque("Módulos listos");
+  if (!firebaseConfig?.apiKey || firebaseConfig.apiKey.startsWith("PEGA")) return gateMsg("lock", "Falta conectar Firebase", "Abre el archivo config.js del repositorio y pega los datos de tu proyecto de Firebase. Los pasos están en GUIA.md.");
   S.app = initializeApp(firebaseConfig);
+  marcarArranque("Inicio de restauración Auth",performance.getEntriesByName("pedidos-inicio-auth","mark")[0]?.startTime);
   S.auth = getAuth(S.app);
   try { S.db = initializeFirestore(S.app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})}); }
   catch(e) { S.db = getFirestore(S.app); }
+  marcarArranque("Configuración local de Firestore lista");
   onSnapshot(doc(S.db, "sistema/estado"), s => { S.sistema = s.exists() ? s.data() : null; route(); }, e => { console.warn(e); if (S.me) return; gateMsg("alert", "No se pudo conectar", "Revisa tu conexión a internet. Si eres el administrador, verifica que publicaste las reglas de Firestore (GUIA.md, paso 4)."); });
   onAuthStateChanged(S.auth, u => {
-    const uid = u?.uid || null, cop = uid ? leerArranque() : null;
+    marcarArranque("Primera respuesta de Auth");
+    const uid = u?.uid || null, cop = leerArranque(uid);
     stopSubs();
     S.authReady = true; S.uid = uid; S.me = null;
     pushPedidos.cambiarSesion(uid,cop?.uid === uid && cop.me.rol === "admin");
@@ -1693,6 +1723,7 @@ function startMe(){
       if (!s.metadata.fromCache && !perfilServidor) {
         demora = 1000;
         perfilServidor = true;
+        marcarArranque("Perfil confirmado por el servidor");
         pushPedidos.evento("perfil-confirmado",{etapa:"sesion"});
       }
       exigeServidor = false;
@@ -1753,7 +1784,8 @@ function startData(keep){
       if (estadoCambio) render();
       return;
     }
-    if (!publicado || !cambiados) {
+    const completo = !publicado || !cambiados;
+    if (completo) {
       const all = Object.assign({},...fuentes);
       Object.keys(BORRAR).forEach(id => delete all[id]);
       S.pedidos = all;
@@ -1767,7 +1799,7 @@ function startData(keep){
       }
       S.pedidos = all;
     } else if (!estadoCambio) return;
-    const retirados = (cambiados || Object.keys(previos)).filter(id => {
+    const retirados = (completo ? Object.keys(previos) : cambiados).filter(id => {
       const antes = previos[id]?.imagenes, ahora = S.pedidos[id]?.imagenes;
       return antes?.some(foto => !ahora?.includes(foto));
     });
@@ -1781,6 +1813,7 @@ function startData(keep){
   };
   S.remerge = merge;
   const sub = (key, q) => {
+    marcarArranque("Escucha de pedidos iniciada");
     nSubs++;
     let verificada = false, revisarPisos = true;
     add(onSnapshot(q, { includeMetadataChanges: true }, s => {
@@ -1809,6 +1842,7 @@ function startData(keep){
       S.cache = s.metadata.fromCache;
       if (!S.cache) S.reintento = false;
       merge(cambiados,estadoCambio);
+      if (publicado) marcarArranque(s.metadata.fromCache ? "Primer snapshot local aplicado" : "Primer snapshot del servidor aplicado");
       if (key === "todo") {
         if (estadoCambio && !S.cache) S.pisosAlineados = null;
         if (!S.cache && !s.metadata.hasPendingWrites && (revisarPisos || !S.pisosAlineados)) {
@@ -1900,24 +1934,29 @@ function renderBootstrap(){
 /* ================= Render principal ================= */
 let alertasFuente, alertasConfig, alertasMinuto, alertasVista;
 function alertas(){
-  const config = cfg(), minuto = Math.floor(Date.now() / 60000);
+  const config = cfg(), ahora = Date.now(), minuto = Math.floor(ahora / 60000);
   if (alertasVista && alertasFuente === S.pedidos && alertasConfig === config && alertasMinuto === minuto) return alertasVista;
   alertasFuente = S.pedidos; alertasConfig = config; alertasMinuto = minuto;
   const pend = [], vencidos = [], proximos = [], avisar = [], retiro = [];
+  const hoy = today0().getTime(), diasPorFecha = new Map();
+  const hasta = fecha => {
+    if (!diasPorFecha.has(fecha)) diasPorFecha.set(fecha, Math.round((parseYmd(fecha) - hoy) / 86400000));
+    return diasPorFecha.get(fecha);
+  };
   let sinRetirar = 0;
   for (const p of pedidosList()) {
     if ((p.estado || "pendiente") === "pendiente") {
       pend.push(p);
       if (!p.fechaEntrega) continue;
-      const dias = daysUntil(p.fechaEntrega);
+      const dias = hasta(p.fechaEntrega);
       if (dias < 0) vencidos.push(p);
       else if (dias <= config.dias) proximos.push(p);
     } else if (p.estado === "listo") {
       if (!p.avisado) avisar.push(p);
       else {
         sinRetirar++;
-        if (p.avisadoEn && (Date.now() - Date.parse(p.avisadoEn)) / 86400000 >= config.diasRetiro &&
-            !(p.posponerHasta && daysUntil(p.posponerHasta) > 0)) retiro.push(p);
+        if (p.avisadoEn && (ahora - Date.parse(p.avisadoEn)) / 86400000 >= config.diasRetiro &&
+            !(p.posponerHasta && hasta(p.posponerHasta) > 0)) retiro.push(p);
       }
     }
   }
@@ -1929,7 +1968,15 @@ function alertas(){
 let renderQ = false;
 // Copia local para abrir la app al instante; se actualiza sola mientras se usa
 const ARR = "cs-arranque";
-function leerArranque(){ try { const c = JSON.parse(localStorage.getItem(ARR) || "null"); return c && c.uid && c.me && c.sistema ? c : null; } catch(e) { return null; } }
+function leerArranque(uid){
+  if (!uid) return null;
+  try {
+    const texto = medirArranque("Lectura de copia local",() => localStorage.getItem(ARR));
+    if (!texto) return null;
+    const copia = medirArranque("Deserialización de copia local",() => JSON.parse(texto));
+    return copia?.uid === uid && copia.me && copia.sistema ? copia : null;
+  } catch { return null; }
+}
 function borrarArranque(){ arrGuardado = arrPendiente = null; try { localStorage.removeItem(ARR); } catch(e) {} }
 let arrT = 0;
 // Fotos: primero la copia del teléfono (instantánea, también sin internet); si no está, se pide a internet
@@ -2003,6 +2050,7 @@ function doRender(){
   if (S.view !== "equipo") S.uOpen = null;
   if (S.view !== "ajustes") S.lopen = null; // al salir de Ajustes, las opciones vuelven a verse contraídas // al salir de Equipo, los usuarios vuelven a verse compactos
   if (!S.me || !S.me.activo) return;
+  marcarArranque("Inicio del primer render");
   const pr = perm(), a = alertas(), c = cfg();
   const nAv = a.vencidos.length + a.proximos.length + a.avisar.length + a.retiro.length;
   const focusId = document.activeElement && document.activeElement.id;
@@ -2049,6 +2097,7 @@ function doRender(){
   S._vistaAnt = S.view;
   if (focusId) { const el = document.getElementById(focusId); if (el && el.tagName === "INPUT") { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch(e) {} } }
   bindMain();
+  marcarArranque("Controles preparados");
 }
 
 /* ---------- Pedidos ---------- */
@@ -2415,7 +2464,6 @@ function viewResumen(a, pr){
   const d = new Date(), h = d.getHours();
   const tipos = ["personalizado","sublimacion"].filter(t => pr.ver[t]);
   const tile = (c, ic, lb, v, sub, act, seccion) => `<button class="tile tint" style="--c:${c}" data-tile="${act}"${seccion ? ` data-aviso="${seccion}"` : ""}><span class="bg">${I(ic)}</span><span class="lb"><span class="chip sm">${I(ic)}</span>${lb}</span><span class="v num">${v}</span><span class="sub">${sub}</span></button>`;
-  const pendTipo = t => pedidosList().filter(p => p.tipo === t && (p.estado || "pendiente") === "pendiente").length;
   return `
     <div class="hello greet"><h1>${h < 12 ? "Buenos días" : h < 19 ? "Buenas tardes" : "Buenas noches"}, <span>${esc((S.me.nombre || S.me.usuario).split(" ")[0])}</span></h1><span class="date">${I("cal")}${DIAS[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]} ${d.getFullYear()}</span></div>
     ${anunciosHTML()}
@@ -2834,6 +2882,7 @@ function viewAjustes(){
       <h2 class="sec" id="ajustesPersonales">Ajustes personales</h2>
       <div class="card temacard"><label class="swr"><span>${I("moon")}Modo oscuro</span><input type="checkbox" class="swi" id="cTema" ${oscuro ? "checked" : ""}></label></div>
       <div data-panel-notificaciones></div>
+      <button type="button" class="btn sm" id="diagnostico-arranque">Diagnóstico de arranque</button>
     </section>
     <section class="ajustes-grupo" aria-labelledby="ajustesEquipo">
       <h2 class="sec" id="ajustesEquipo">Ajustes de todo el equipo</h2>
@@ -2949,12 +2998,38 @@ function bindMain(){
   });
   const lin = $("#lin"); if (lin) lin.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("[data-ladd]").click(); } };
   if ($("#cSave")) {
+    $("#diagnostico-arranque").onclick = abrirDiagnosticoArranque;
     if ($("#cTema")) $("#cTema").onchange = () => $("#themeBtn").click();
     $("#cSave").onclick = saveCfg; if ($("#cSave2")) $("#cSave2").onclick = saveCfg;
     bindRespaldo();
     $("#cReset").onclick = () => confirmar("¿Restaurar las listas originales?", "Se perderán las opciones que agregaste o quitaste.", "Restaurar", async () => { const r = Object.assign({}, S.cfgRaw || {}); delete r.cat; await setDoc(doc(S.db, "config/ajustes"), r); toast("Restaurado"); });
   }
   loadFotos(app);
+}
+function textoDiagnosticoArranque(){
+  const t = tiemposArranque, escucha = t["Escucha de pedidos iniciada"];
+  const duraciones = [
+    ["Antes de Auth",0,t["Inicio de restauración Auth"]],
+    ["Restauración de sesión",t["Inicio de restauración Auth"],t["Primera respuesta de Auth"]],
+    ["Primer render",t["Inicio del primer render"],t["Controles preparados"]],
+    ["Espera del snapshot local",escucha,t["Primer snapshot local aplicado"]],
+    ["Espera del snapshot del servidor",escucha,t["Primer snapshot del servidor aplicado"]]
+  ].filter(([,inicio,fin]) => inicio !== undefined && fin !== undefined && fin >= inicio)
+    .map(([etapa,inicio,fin]) => [etapa,fin-inicio]);
+  const lineas = pares => pares.map(([etapa,ms]) => `${etapa} · ${Math.round(ms)} ms`);
+  return [`Pedidos ${VERSION}`, S.online ? "En línea al consultar" : "Sin conexión al consultar",
+    "", "Tiempos desde la apertura", ...lineas(Object.entries(t).sort((a,b) => a[1] - b[1])),
+    "", "Duraciones", ...lineas([...duraciones,...Object.entries(duracionesArranque)])].join("\n");
+}
+function abrirDiagnosticoArranque(){
+  const ov = modal(`<div class="mh"><h2>Diagnóstico de arranque</h2><button class="ib" data-close aria-label="Cerrar">${I("x")}</button></div>
+    <div class="mb"><textarea class="inp" aria-label="Tiempos de arranque" rows="9" readonly>${esc(textoDiagnosticoArranque())}</textarea></div>
+    <div class="mf"><button type="button" class="btn" data-copiar>Copiar diagnóstico</button></div>`);
+  $("[data-copiar]",ov).onclick = async () => {
+    const campo = $("textarea",ov);
+    try { await navigator.clipboard.writeText(campo.value); toast("Copiado"); }
+    catch { campo.focus(); campo.select(); }
+  };
 }
 async function saveCfg(){
   const c0 = cfg().cat, cat = Object.assign({}, c0, {colores: c0.colores.map(x => ({n:x[0], h:x[1] || ""}))});
