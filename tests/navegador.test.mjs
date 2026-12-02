@@ -17,7 +17,7 @@ for (const host of [auth,firestore]) assert.match(host || "", /^(127\.0\.0\.1|lo
 const [dbHost, dbPort] = firestore.split(":");
 const firebaseCdn = "https://www.gstatic.com/firebasejs/10.12.2/";
 const curl = promisify(execFile);
-const mime = {html:"text/html",js:"text/javascript",mjs:"text/javascript",png:"image/png",webmanifest:"application/manifest+json"};
+const mime = {html:"text/html",js:"text/javascript",mjs:"text/javascript",woff2:"font/woff2",png:"image/png",webmanifest:"application/manifest+json"};
 
 async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
   const original = await readFile(new URL("index.html",root),"utf8");
@@ -74,7 +74,7 @@ async function appDePrueba(arranque = "boot();",workerInicial,claveVapid = "") {
           sdk.set(path,asset);
         }
         data = await sdk.get(path);
-      } else if (/^\/(?:(?:vendor\/)?[a-z0-9-]+\.(?:js|mjs|png|webmanifest))$/.test(path)) {
+      } else if (/^\/(?:(?:(?:vendor|fonts)\/)?[a-z0-9-]+\.(?:js|mjs|png|webmanifest|woff2))$/.test(path)) {
         res.setHeader("Content-Type",mime[path.split(".").at(-1)]);
         data = await readFile(new URL(path.slice(1),root));
       } else {
@@ -1545,7 +1545,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       await historial.anotar("suspension",{etapa:"sesion",uid:"secreto-ensayo"});
       window.conexionAvisos.close();
       if (!(await globalThis.almacenAvisos.leer()).habilitado) throw new Error("Se perdió la intención al reabrir IndexedDB.");
-      await caches.open("pedidos-v189");
+      await caches.open("pedidos-v190");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1559,7 +1559,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v190") && !claves.includes("pedidos-v189");
+      return claves.includes("pedidos-v191") && !claves.includes("pedidos-v190");
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1586,7 +1586,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await visible(page.getByText("Historial copiado.",{exact:true}));
     const copia = await page.evaluate(() => window.textoCopiado);
     assert.match(copia,/v3\.70\.12 · suspension/);
-    assert.match(copia,/v3\.70\.12 · worker-actualizado/);
+    assert.match(copia,/v3\.70\.13 · worker-actualizado/);
     assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();

@@ -1,9 +1,9 @@
 // Permite instalar la app y abrirla al instante, con o sin internet.
 // La cola de pedidos usa IndexedDB y las lecturas guardadas usan la caché de Firebase.
 importScripts("./notificaciones-almacen.js");
-const CACHE = "pedidos-v190";
+const CACHE = "pedidos-v191";
 const LIBS = "libs-v1"; // Firebase y la fuente: archivos con versión fija, se guardan una vez
-const SHELL = ["./", "./index.html", "./config.js", "./pagos.mjs", "./calendario.mjs", "./notas.mjs", "./notificaciones.mjs", "./notificaciones-almacen.js", "./notificaciones-historial.mjs", "./notificaciones-ui.mjs", "./push-config.mjs", "./pedido-export.mjs", "./tallas-resumen.mjs", "./heic.mjs", "./heic-worker.mjs", "./vendor/libheif-bundle.mjs", "./whatsapp.mjs", "./pedidos-sync.mjs", "./cola-local.mjs", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
+const SHELL = ["./", "./index.html", "./config.js", "./pagos.mjs", "./calendario.mjs", "./notas.mjs", "./notificaciones.mjs", "./notificaciones-almacen.js", "./notificaciones-historial.mjs", "./notificaciones-ui.mjs", "./push-config.mjs", "./pedido-export.mjs", "./tallas-resumen.mjs", "./heic.mjs", "./fotos-cache.mjs", "./fonts/plus-jakarta-sans-cyrillic-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-ext-wght-normal.woff2", "./fonts/plus-jakarta-sans-latin-wght-normal.woff2", "./fonts/plus-jakarta-sans-vietnamese-wght-normal.woff2",  "./heic-worker.mjs", "./vendor/libheif-bundle.mjs", "./whatsapp.mjs", "./pedidos-sync.mjs", "./cola-local.mjs", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:"reload"})))).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
   const activar = caches.keys().then(ks =>
@@ -11,7 +11,7 @@ self.addEventListener("activate", e => {
     .then(() => self.clients.claim());
   // También registra la primera actualización desde una página anterior a v3.70.12.
   const historial = Promise.resolve().then(() => globalThis.almacenAvisos.agregarHistorial([{
-    ms:Date.now(),version:"v3.70.12",motivo:"worker-actualizado",etapa:"worker"
+    ms:Date.now(),version:"v3.70.13",motivo:"worker-actualizado",etapa:"worker"
   }])).catch(() => {});
   let plazo;
   const registrar = Promise.race([historial,new Promise(resolve => { plazo = setTimeout(resolve,500); })])
@@ -27,16 +27,15 @@ self.addEventListener("fetch", e => {
     return;
   }
   if (u.origin !== location.origin) return;
-  // La app: se abre siempre la copia guardada (instantáneo, sin esperar la red) y se refresca por detrás.
-  // Las versiones nuevas llegan con la actualización silenciosa (sw.js nuevo).
+  // Todos los módulos de una instalación salen del mismo shell. Solo el
+  // worker siguiente actualiza estos archivos, una vez precargados juntos.
   const nav = r.mode === "navigate";
-  // La demo es un HTML independiente y se abre desde su archivo de GitHub.
-  if (nav && ![new URL("./", location.href).pathname, new URL("./index.html", location.href).pathname].includes(u.pathname)) return;
-  e.respondWith(caches.open(CACHE).then(c => c.match(nav ? "./index.html" : r, {ignoreSearch:nav}).then(hit => {
-    const red = fetch(r).then(res => { if (res.ok && !nav) c.put(r, res.clone()); return res; });
-    if (hit) { e.waitUntil(red.catch(() => {})); return hit; }
-    return red.catch(() => caches.match("./index.html"));
-  })));
+  const deApp = [new URL("./", location.href).pathname, new URL("./index.html", location.href).pathname].includes(u.pathname);
+  if (nav && !deApp || !nav && !SHELL.some(path => new URL(path,location.href).pathname === u.pathname)) return;
+  e.respondWith(caches.open(CACHE).then(async c => {
+    const hit = await c.match(nav ? "./index.html" : r,{ignoreSearch:true});
+    return hit || fetch(r);
+  }));
 });
 
 // Un único manejador de mensajes FCM de datos usa la misma notificación del

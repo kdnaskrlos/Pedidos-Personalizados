@@ -157,14 +157,14 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
     await espera;
   };
   runInNewContext(await readFile(new URL("../sw.js",import.meta.url),"utf8"),{self,location:url,URL,setTimeout,clearTimeout,importScripts() {},
-    almacenAvisos:{leer:async () => intencion},caches:{open:async () => cache,keys:async () => ["pedidos-v189","pedidos-v190","pedidos-push-v1","libs-v1"],
+    almacenAvisos:{leer:async () => intencion},caches:{open:async () => cache,keys:async () => ["pedidos-v190","pedidos-v191","pedidos-push-v1","libs-v1"],
     delete:async clave => { borradas.push(clave); }}});
   const datos = {app:"pedidos",uid:"uid123",dispositivo:"id-1",evento:"e1",pedidoId:"p-1",titulo:"Actualizado",cuerpo:"Ana modificó un pedido."};
   await lanzar("push",{data:{json:() => ({data:datos})}});
   assert.equal(mostrados.length,0);
   vinculos.set(binding,{json:async () => ({uid:"uid123",id:"id-1"})});
   await lanzar("activate",{});
-  assert.deepEqual(borradas,["pedidos-v189"]);
+  assert.deepEqual(borradas,["pedidos-v190"]);
   await lanzar("push",{data:{json:() => ({data:datos})}});
   assert.equal(mostrados.length,0);
   intencion = {uid:datos.uid,id:datos.dispositivo,habilitado:true,entrega:true};
