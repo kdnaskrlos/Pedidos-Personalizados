@@ -1,6 +1,10 @@
 # Bitácora de Pedidos Personalizados
 
-## 2026-12-02 · Candidata v3.70.17
+## 2026-12-02 · Candidata v3.70.18
+
+- Recupera la carga directa del listado de v3.70.12 mediante la caché acotada actual. Retira el observador de intersección, la carga diferida nativa y la reserva de nodos de imagen. Las miniaturas nuevas vuelven a 240 px al 70 %. Caché PWA `pedidos-v197`. [Comparación visual y costes de la primera carga](miniaturas-v3.70.18.md)
+
+## 2026-12-02 · v3.70.17 publicada
 
 - Reproducidos los huecos en listados y calendario durante la animación al volver a miniaturas expulsadas. Se conserva un grupo limitado de nodos ya cargados y se amplía la capacidad de datos de miniaturas a partir de mediciones con 100 y 500 pedidos.
 - La edición o retirada de una referencia invalida esa referencia, y el cambio de sesión o permisos descarta la caché completa. El diálogo de cambios del equipo conserva su DOM cuando el contenido es idéntico. Caché PWA `pedidos-v196`. [Auditoría](miniaturas-v3.70.17.md)

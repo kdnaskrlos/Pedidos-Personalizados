@@ -477,3 +477,17 @@ test("invalidar una referencia descarta su lectura pendiente y conserva las demÃ
   assert.equal(fotos.enMemoria("editada_m"),"nueva");
   assert.equal(fotos.enMemoria("estable_m"),"estable");
 });
+
+test("una lectura ya en cola aprovecha la prioridad del visor sin duplicarse", async () => {
+  const {crearCacheFotos} = await import("../fotos-cache.mjs");
+  const leyendo = new Map();
+  const fotos = crearCacheFotos(id => new Promise(resolve => leyendo.set(id,resolve)));
+  const primera = fotos.obtener("a"), segunda = fotos.obtener("b"), pendiente = fotos.obtener("c");
+  await Promise.resolve();
+  assert.deepEqual([...leyendo.keys()],["a","b"]);
+  assert.equal(fotos.obtener("c",{prioridad:0}),pendiente);
+  await Promise.resolve();
+  assert.deepEqual([...leyendo.keys()],["a","b","c"]);
+  for (const [id,resolver] of leyendo) resolver(id);
+  assert.deepEqual(await Promise.all([primera,segunda,pendiente]),["a","b","c"]);
+});
