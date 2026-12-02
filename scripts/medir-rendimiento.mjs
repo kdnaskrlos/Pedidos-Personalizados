@@ -48,8 +48,7 @@ const meta = fromCache => ({fromCache,hasPendingWrites:false});
 const snap = (id,data,cache = false) => ({id,data:()=>data,exists:()=>data !== undefined,metadata:meta(cache)});
 export const initializeApp = () => ({});
 export const getAuth = () => {
-  const inicio = performance.now();
-  window.medicion.inicioAuth ??= inicio;
+  const inicio = window.medicion.inicioAuth ??= performance.now();
   return {currentUser:{uid},inicio};
 };
 export const onAuthStateChanged = (a,fn) => setTimeout(()=>fn(a.currentUser),Math.max(0,auth-(performance.now()-a.inicio)));
@@ -117,10 +116,8 @@ async function material(ruta) {
   if (ruta.startsWith("/sdk/")) return sdkFicticio(ruta.slice(5));
   if (ruta === "/config.js") return 'export const firebaseConfig = {apiKey:"ficticia"};';
   if (ruta === "/push-config.mjs") return 'export const claveVapid = ""; export const regionAvisos = "us-central1";';
-  if (/^\/(?:[a-z0-9-]+\/)*[a-zA-Z0-9_-]+\.(?:png|mjs|js|woff2|webmanifest)$/.test(ruta)) {
-    const data = await readFile(resolve(raiz,"."+ruta));
-    return ruta === "/sesion-arranque.mjs" ? data.toString("utf8").replaceAll(sdk,"/sdk/") : data;
-  }
+  if (/^\/(?:[a-z0-9-]+\/)*[a-zA-Z0-9_-]+\.(?:png|mjs|js|woff2|webmanifest)$/.test(ruta))
+    return readFile(resolve(raiz,"."+ruta));
   throw new Error("Ruta fuera del banco");
 }
 const server = createServer(async (req,res) => {

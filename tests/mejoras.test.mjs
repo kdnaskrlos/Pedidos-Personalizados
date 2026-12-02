@@ -270,38 +270,33 @@ test("prepara la copia en tiempo ocioso y la valida contra la sesión y el valor
   assert.equal(preparar()("leo"),null);
 });
 
-test("la fase inicial crea una sola instancia de Auth con la configuración de la app", async () => {
+test("Auth se adelanta solo en móvil sin worker y con una configuración válida", async () => {
   const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
-  const worker = await readFile(new URL("../sw.js",import.meta.url),"utf8");
-  const modulo = await readFile(new URL("../sesion-arranque.mjs",import.meta.url),"utf8");
   const cabeza = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-    .map(([,codigo])=>codigo).find(codigo=>codigo.includes('import("./sesion-arranque.mjs")'));
+    .map(([,codigo])=>codigo).find(codigo=>codigo.includes('pedidos-inicio-auth'));
   assert.ok(cabeza);
-  let anticipadas = 0;
-  for (const [enLinea,worker,puntero] of [[true,false,true],[true,true,true],[false,false,true],[true,false,false]]) {
-    runInNewContext(cabeza.replace('import("./sesion-arranque.mjs")',"anticipar()"),{
+  const ejecutar = async ([enLinea,worker,puntero],apiKey) => {
+    const llamadas = [], app = {};
+    const modulos = [
+      {firebaseConfig:{apiKey}},
+      {initializeApp:()=>{ llamadas.push("app"); return app; }},
+      {getAuth:instancia=>{ assert.equal(instancia,app); llamadas.push("auth"); }}
+    ];
+    let importaciones = 0;
+    await runInNewContext(cabeza.replaceAll("import(","cargar("),{
       navigator:{onLine:enLinea,serviceWorker:{controller:worker}},
       matchMedia:consulta=>({matches:consulta === "(pointer: coarse)" && puntero}),
-      anticipar:()=>{ anticipadas++; return Promise.resolve({prepararSesion(){}}); }
+      cargar:()=>Promise.resolve(modulos[importaciones++]),
+      performance:{mark:nombre=>llamadas.push(nombre)}
     });
-  }
-  assert.equal(anticipadas,1);
-  assert.match(html,/import \{ prepararSesion \} from "\.\/sesion-arranque\.mjs"/);
-  assert.ok(worker.includes('"./sesion-arranque.mjs"'));
-  const codigo = modulo.replace(/^import .*$/gm,"").replace("export function","function") + "\nprepararSesion";
-  const llamadas = [], app = {}, auth = {};
-  const contexto = firebaseConfig => ({firebaseConfig,performance:{now:()=>15},
-    initializeApp:cfg=>{ llamadas.push(cfg.apiKey); return app; },
-    getAuth:activa=>{ assert.equal(activa,app); llamadas.push("auth"); return auth; }
+    return {importaciones,llamadas};
+  };
+  assert.deepEqual(await ejecutar([true,false,true],"simulada"),{
+    importaciones:3,llamadas:["app","pedidos-inicio-auth","auth"]
   });
-  assert.equal(runInNewContext(codigo,contexto({apiKey:"PEGA-TU-CLAVE"}))(),null);
-  assert.deepEqual(llamadas,[]);
-  const preparar = runInNewContext(codigo,contexto({apiKey:"simulada"}));
-  const sesion = preparar();
-  assert.equal(preparar(),sesion);
-  assert.equal(sesion.auth,auth);
-  assert.equal(sesion.inicio,15);
-  assert.deepEqual(llamadas,["simulada","auth"]);
+  assert.deepEqual(await ejecutar([true,false,true],"PEGA-TU-CLAVE"),{importaciones:3,llamadas:[]});
+  for (const caso of [[true,true,true],[false,false,true],[true,false,false]])
+    assert.deepEqual(await ejecutar(caso,"simulada"),{importaciones:0,llamadas:[]});
 });
 
 test("las alertas calculan una sola vez cada fecha con los mismos límites", async () => {

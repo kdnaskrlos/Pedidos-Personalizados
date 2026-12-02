@@ -16,8 +16,20 @@
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js">
 <script>
-if (navigator.onLine && !navigator.serviceWorker?.controller && matchMedia("(pointer: coarse)").matches)
-  import("./sesion-arranque.mjs").then(({prepararSesion}) => prepararSesion()).catch(() => {});
+if (navigator.onLine && !navigator.serviceWorker?.controller && matchMedia("(pointer: coarse)").matches) {
+  Promise.all([
+    import("./config.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js"),
+    import("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js")
+  ]).then(([{firebaseConfig},{initializeApp},{getAuth}]) => {
+    const llave = firebaseConfig?.apiKey;
+    if (!llave || llave.startsWith("PEGA")) return;
+    const app = initializeApp(firebaseConfig);
+    performance.mark("pedidos-inicio-auth");
+    // getAuth devuelve la misma instancia cuando arranca el módulo principal.
+    getAuth(app);
+  }).catch(() => {});
+}
 </script>
 <style>html,body{background:#fff;margin:0}html[data-theme="dark"],html[data-theme="dark"] body{background:#0e1319}</style>
 <script>try{const t=localStorage.getItem("cs-tema");if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
@@ -1246,7 +1258,6 @@ html,body{overflow-x:clip}
 
 <script type="module">
 import { firebaseConfig } from "./config.js";
-import { prepararSesion } from "./sesion-arranque.mjs";
 import { entregasPorFecha, fechasDelMes } from "./calendario.mjs";
 import { crearCacheFotos } from "./fotos-cache.mjs";
 import { esHeif, cargarHeif, FORMATOS_FOTO } from "./heic.mjs";
@@ -1560,11 +1571,11 @@ const autorAviso = () => ({uid:S.uid,en:serverTimestamp()});
 try { history.scrollRestoration = "manual"; } catch(e) {}
 function boot(){
   marcarArranque("Módulos listos");
-  const sesionInicial = prepararSesion();
-  if (!sesionInicial) return gateMsg("lock", "Falta conectar Firebase", "Abre el archivo config.js del repositorio y pega los datos de tu proyecto de Firebase. Los pasos están en GUIA.md.");
-  tiemposArranque["Inicio de restauración Auth"] = sesionInicial.inicio;
-  S.app = sesionInicial.app;
-  S.auth = sesionInicial.auth;
+  if (!firebaseConfig?.apiKey || firebaseConfig.apiKey.startsWith("PEGA")) return gateMsg("lock", "Falta conectar Firebase", "Abre el archivo config.js del repositorio y pega los datos de tu proyecto de Firebase. Los pasos están en GUIA.md.");
+  S.app = initializeApp(firebaseConfig);
+  const inicio = performance.getEntriesByName("pedidos-inicio-auth","mark")[0]?.startTime ?? performance.now();
+  tiemposArranque["Inicio de restauración Auth"] = Math.round(inicio);
+  S.auth = getAuth(S.app);
   try { S.db = initializeFirestore(S.app, {localCache: persistentLocalCache({tabManager: persistentMultipleTabManager()})}); }
   catch(e) { S.db = getFirestore(S.app); }
   marcarArranque("Configuración local de Firestore iniciada");
