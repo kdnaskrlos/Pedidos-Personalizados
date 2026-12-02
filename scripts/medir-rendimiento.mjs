@@ -76,7 +76,8 @@ const nombres = comparando ? (process.env.VARIANTES || "base,pr,sin-ocio,sin-aut
 const variantes = await Promise.all(nombres.map(async nombre=>{
   let html = original, root = raiz;
   switch (nombre) {
-    case "base": html = oficial; root = raizBase; break;
+    case "base":
+    case "control": html = oficial; root = raizBase; break;
     case "pr": break;
     case "ajustada":
       root = rutaCandidata;
@@ -291,9 +292,11 @@ async function medir({page,context,cdp,variante},nombre,n,rep,modo,copia){
     modo === "offline");
   // Entrega los registros del PerformanceObserver iniciados antes del hito.
   await page.waitForTimeout(80);
-  const snapshot = await page.evaluate(() => ({
-    ...window.medicion,fin:performance.now(),heap:performance.memory?.usedJSHeapSize
-  }));
+  const snapshot = await page.evaluate(() => {
+    const nav = performance.getEntriesByType("navigation")[0];
+    return {...window.medicion,fin:performance.now(),heap:performance.memory?.usedJSHeapSize,
+      navegacion:{workerStart:nav.workerStart,responseStart:nav.responseStart,responseEnd:nav.responseEnd,domInteractive:nav.domInteractive}};
+  });
   const {metrics} = await cdp.send("Performance.getMetrics");
   const metricas = Object.fromEntries(metrics.filter(m=>["TaskDuration","ScriptDuration","LayoutDuration"].includes(m.name)).map(m=>[m.name,m.value*1000]));
   const fila = {variante:variante.nombre,perfil:nombre,n,rep,modo,authMs:authMs ?? plan.auth,cacheMs:plan.auth,

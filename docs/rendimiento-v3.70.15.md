@@ -1,6 +1,71 @@
 # Auditoría del arranque móvil de v3.70.15
 
-Base oficial v3.70.14, commit `687c3a139700beeed191f51c8d6c2a7cb35d2573`, caché `pedidos-v192`. La candidata usa `pedidos-v193`.
+Base oficial v3.70.14, commit `687c3a139700beeed191f51c8d6c2a7cb35d2573`, caché `pedidos-v192`. La revisión del PR #23 usa `pedidos-v194`. Las mediciones iniciales corresponden a la anterior caché candidata `pedidos-v193`.
+
+## Revisión de las regresiones de reapertura
+
+Se compararon la base, el PR antes de esta revisión (`966fc09`) y variantes de ese mismo código con una optimización desactivada. Cada ronda alterna el orden de las variantes. Antes de medir reaperturas, el banco espera el control del worker y abre una vez en línea para llenar la caché del SDK. Cada variante usa un origen local y contexto propio. El cálculo de Auth y las entregas de Firestore siguen simulados.
+
+- **Copia local.** La revisión lee y deserializa la copia una sola vez tras recibir el UID de Auth y verifica su pertenencia. `requestIdleCallback` permanece en la escritura diferida de copias, igual que en v3.70.14.
+- **Auth.** El adelanto se conserva en móvil en frío. La comprobación de puntero va antes de consultar el worker. Cuando Navigation Timing ya indica que un worker sirvió la navegación, no se consulta de nuevo el controlador en la cabecera. La comprobación final del controlador cubre navegadores que no informan ese campo.
+- **Diagnóstico.** El texto copiable da hitos desde la apertura y duraciones de espera anterior a Auth, sesión, lectura local, JSON, primer render y snapshots local y remoto. La restauración se observa hasta el callback de Auth. La configuración de Firestore es un hito de JavaScript y la llegada de los datos se observa aparte. Los tiempos pueden solaparse en frío. Si se reanuda el mismo documento, el diagnóstico conserva las marcas de su apertura. Los datos se mantienen en memoria y la copia contiene solo versión, conexión y tiempos.
+
+### Qué mostró cada ablación
+
+- **Escritorio con 500 pedidos.** El aumento en frío de 50 ms de la primera revisión dejó de aparecer al alternar las versiones. Las medianas de interacción fueron 471 ms en la base y 469 ms en el PR anterior. En reapertura con caché fueron 159 y 164 ms. Antes de Auth transcurrieron 100 y 106 ms, respectivamente. Sin red, la interacción pasó de 153 a 162 ms y el tramo anterior a Auth de 97 a 105 ms. Retirar solo la cabecera de adelanto en otra serie de escritorio tampoco redujo esas dos reaperturas de forma consistente. Las medianas con caché fueron 157 → 165 ms y sin red 160 → 164 ms. La nueva guarda evita acceder al worker en la cabecera cuando el puntero es de escritorio.
+- **Parseo ocioso.** En escritorio, el PR anterior leyó la copia dos veces en 6 de 10 reaperturas por modalidad. En gama media con 5.000 pedidos, se adelantó el parseo en 1 de 10 aperturas con caché y 1 de 10 offline. Ambas tareas excedieron su presupuesto ocioso. En esas dos muestras, los parseos no cruzaron los plazos simulados de Auth ni del primer callback de estado de Firestore. El render y estos callbacks comparten el hilo principal, por lo que exceder el plazo reduce el margen para el siguiente trabajo. Quitar el parseo anticipado movió la mediana de la diferencia pareada de interacción −8 ms con caché y −27 ms offline en este escenario. En red lenta con 500 pedidos, las diferencias fueron +25 ms con caché y −10 ms offline. Se retiró por su beneficio irregular y por duplicar lecturas.
+- **Control con Auth rápida.** En gama baja con 5.000 pedidos y 25 ms de espera simulada para Auth, se observó un parseo ocioso de 72 ms dentro de un presupuesto de 16 ms. En esa reapertura con caché, Auth podía responder a los 440 ms, el parseo ocupó el hilo principal entre los 426 y 498 ms y el callback se ejecutó a los 511 ms. El primer render esperaba la resolución de Auth. La entrega de Firestore quedó fuera del intervalo. Fue una de diez reaperturas con caché y no se observó en las diez sin red. La ablación tampoco mostró un beneficio consistente en el tiempo total de esta serie.
+- **Reapertura móvil.** Parte del aumento precedía al inicio de Auth. En gama baja sin red con 100 pedidos, el PR anterior añadió 65 ms a la mediana de interacción y 45 ms antes de Auth. La preparación ociosa no llegó a parsear ni a leer la copia por adelantado en esas diez muestras. Por tanto, ese aumento no se atribuye al parseo anticipado. La parte anterior a Auth incluye servir la página y descargar o evaluar el grafo JavaScript. La prueba no identifica dentro de ese tramo una única causa reproducible en el teléfono del propietario.
+- **Adelanto de Auth.** Desactivarlo, manteniendo el resto del PR anterior, añadió a la primera interacción en frío 110 ms en gama media con 5.000 pedidos, 216 ms en gama baja con 100 y 273 ms con red lenta y 500. Los valores son medianas de diferencias por ronda. El adelanto se conserva en móvil en frío.
+- **Alertas.** Volver al cálculo de v3.70.14 con 5.000 pedidos en gama media añadió 66 ms al cálculo acumulado de alertas con caché y 58 ms offline. La interacción aumentó 29 y 5 ms, respectivamente. El cálculo repetido de fechas se mantiene optimizado.
+
+Todos los tiempos de esta revisión son de laboratorio. El perfil de escritorio usa Chromium al ritmo del equipo de pruebas. Los perfiles móviles aplican las limitaciones de CPU y red descritas más abajo. Las diferencias del banco no sustituyen la comprobación en el teléfono.
+
+### Verificación de la revisión frente a v3.70.14
+
+Diez rondas alternadas en cada combinación, 240 aperturas medidas en total. Las columnas muestran medianas en milisegundos de v3.70.14 a la revisión ajustada. La diferencia pareada es la mediana de la resta en cada ronda. El snapshot es del servidor en línea y local sin red.
+
+| Perfil y pedidos | Modalidad | Primera interacción | Diferencia pareada | Antes de Auth | Primer render | Primer snapshot aplicable |
+|---|---|---:|---:|---:|---:|---:|
+| Escritorio, 500 | Frío | 424 → 420 | -8 | 304 → 301 | 4 → 4 | 444 → 463 |
+| Escritorio, 500 | Caché | 150 → 156 | -1 | 95 → 84 | 2 → 2 | 158 → 149 |
+| Escritorio, 500 | Sin red | 157 → 162 | +8 | 97 → 94 | 2 → 2 | 153 → 153 |
+| Gama media simulada, 5.000 | Frío | 1100 → 996 | -105 | 721 → 480 | 11 → 12 | 1271 → 1147 |
+| Gama media simulada, 5.000 | Caché | 503 → 492 | +7 | 239 → 257 | 35 → 26 | 639 → 638 |
+| Gama media simulada, 5.000 | Sin red | 532 → 523 | -11 | 258 → 281 | 39 → 27 | 630 → 635 |
+| Gama baja simulada, 100 | Frío | 1842 → 1581 | -249 | 1123 → 742 | 27 → 25 | 1988 → 1727 |
+| Gama baja simulada, 100 | Caché | 750 → 769 | +5 | 418 → 427 | 13 → 13 | 939 → 957 |
+| Gama baja simulada, 100 | Sin red | 690 → 745 | +56 | 368 → 437 | 12 → 12 | 834 → 910 |
+| Red lenta simulada, 500 | Frío | 2923 → 2629 | -293 | 2118 → 1349 | 15 → 16 | 3273 → 2985 |
+| Red lenta simulada, 500 | Caché | 619 → 647 | -11 | 284 → 302 | 15 → 11 | 978 → 995 |
+| Red lenta simulada, 500 | Sin red | 666 → 639 | -30 | 332 → 299 | 13 → 10 | 879 → 846 |
+
+En frío, las tres muestras móviles mejoraron en las diez rondas de cada perfil. Las diferencias pareadas fueron −105 ms, −249 ms y −293 ms. En escritorio, la diferencia en frío fue −8 ms. Con caché, las diferencias pareadas de los cuatro casos quedaron entre −11 y +7 ms. Todas las reaperturas offline transfirieron cero bytes HTTP de la aplicación. La mediana con caché también fue cero.
+
+El render de gama media con 5.000 pedidos bajó de 35 a 26 ms con caché y de 39 a 27 ms sin red. Las tareas de al menos 50 ms bajaron de 3 a 2 con caché y de 2,5 a 2 offline en ese perfil. El heap observado pasó de 33,0 a 40,9 MiB con caché y de 61,1 a 65,6 MiB sin red. Es una lectura puntual sensible a la recolección de basura. En gama baja con 100 pedidos y caché se observó una tarea larga adicional en la mediana. Con red lenta en frío, el tráfico bajó de 436,1 a 390,0 KiB y las solicitudes de 33 a 30. El banco conservó el mismo número de escuchas, lecturas puntuales y escrituras simuladas.
+
+La reapertura sin red en gama baja con 100 pedidos añadió 56 ms en la mediana pareada de la serie principal. La diferencia se concentró antes de Auth, con una sola lectura y parseos de 2–3 ms. Se hicieron otras diez rondas con cuatro variantes en las que el mismo código oficial se ejecutó bajo dos orígenes, `base` y `control`. En esa serie, la candidata quedó 35 ms por delante de `base` en la mediana pareada, mientras el control oficial quedó 29 ms por delante. El inicio de Auth mostró una diferencia de 69 ms entre las medianas de los dos controles idénticos y la respuesta HTML del worker empezó entre 9 y 11 ms en las cuatro variantes. La penalización de 56 ms no se reprodujo. Los datos muestran variación en el tramo anterior a Auth y queda pendiente comprobar ese tramo en el teléfono.
+
+### Reproducción
+
+```bash
+git worktree add --detach /tmp/pedidos-v37014 687c3a139700beeed191f51c8d6c2a7cb35d2573
+git worktree add --detach /tmp/pedidos-pr23-antes 966fc09a85fb68478ccfbb16e241af8940f8a082
+CASOS=pc:500,medio:5000,bajo:100,lenta:500 REPETICIONES=10 \
+  node scripts/medir-rendimiento.mjs /tmp/pedidos-pr23-antes /tmp/pedidos-v37014
+VARIANTES=base,ajustada CASOS=pc:500,medio:5000,bajo:100,lenta:500 REPETICIONES=10 \
+  node scripts/medir-rendimiento.mjs /tmp/pedidos-pr23-antes /tmp/pedidos-v37014 .
+VARIANTES=pr,sin-auth CASOS=pc:500 MODOS=cache,offline REPETICIONES=10 \
+  node scripts/medir-rendimiento.mjs /tmp/pedidos-pr23-antes /tmp/pedidos-v37014
+VARIANTES=pr,sin-ocio CASOS=bajo:5000 MODOS=cache,offline AUTH_MS=25 REPETICIONES=10 \
+  node scripts/medir-rendimiento.mjs /tmp/pedidos-pr23-antes /tmp/pedidos-v37014
+VARIANTES=base,control,pr,ajustada CASOS=bajo:100 MODOS=offline REPETICIONES=10 \
+  node scripts/medir-rendimiento.mjs /tmp/pedidos-pr23-antes /tmp/pedidos-v37014 .
+```
+
+La salida JSON incluye hitos, Navigation Timing, intervalos de lectura y JSON, presupuesto de cada tarea ociosa, tareas de al menos 50 ms, renderizados, memoria y tráfico. `AUTH_MS=25` sustituye la espera simulada de Auth. La entrega de Firestore conserva su ritmo original.
+
+## Primera auditoría de v3.70.15
 
 ## Cuellos de botella y decisiones
 
@@ -176,9 +241,9 @@ Se repitieron cinco aperturas adicionales por modalidad y versión en tres combi
 
 ## Pruebas y limitaciones
 
-- **64 pruebas unitarias, 18 en Auth/Firestore y 9 de navegador**, más la verificación de la entrada de Cloud Functions con el proyecto de emuladores `demo-pedidos-codex`. GitHub Actions ejecuta estas mismas suites en el PR. [Comprobaciones del PR #23](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/23/checks)
-- Se cubrieron el adelanto selectivo de Auth, el valor de copia cambiado entre pestañas, las fechas de alertas, la retirada de referencias del snapshot inicial y la copia del diagnóstico. El navegador verificó sesión, permisos, pagos, borradores, cola offline y el estado de notificaciones. Una comprobación local con los dos workers del repositorio confirmó la transición `pedidos-v192` → `pedidos-v193`, conservación de una copia local y primera conversión HEIC offline en PC y Pixel 7 simulado.
-- El laboratorio controla la CPU y la red HTTP en Chromium. La CPU del propietario, la radio, el almacenamiento, el coste real del SDK y la latencia de FCM requieren comprobación física. Los perfiles con arranques lentos antes de Auth permiten acotar esa comprobación con el diagnóstico. El beneficio del parseo ocioso depende de que el navegador le conceda tiempo.
+- **65 pruebas unitarias, 18 en Auth/Firestore y 9 de navegador**, más la verificación de la entrada de Cloud Functions con el proyecto de emuladores `demo-pedidos-codex`. GitHub Actions ejecuta estas mismas suites en el PR. [Comprobaciones del PR #23](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/23/checks)
+- Se cubrieron el adelanto selectivo de Auth, la lectura única de la copia tras confirmar el UID, el estado inválido del JSON, las fechas de alertas y la copia de las fases del diagnóstico. El navegador verificó sesión, permisos, pagos, borradores, cola offline y el estado de notificaciones. Una comprobación con los workers del repositorio en Chromium verificó ambas actualizaciones, desde `pedidos-v192` y desde `pedidos-v193` hacia `pedidos-v194`. En escritorio y en el perfil Pixel 7 simulado, se conservó una copia local y funcionó la primera conversión HEIC sin red.
+- El laboratorio controla la CPU y la red HTTP en Chromium. La CPU del propietario, la radio, el almacenamiento, el coste real del SDK y la latencia de FCM requieren comprobación física. Las fases del diagnóstico ayudan a localizar en el teléfono la demora anterior a Auth.
 
 ## Protocolo en el teléfono
 
