@@ -37,10 +37,12 @@ const casos = process.env.CASOS
   ? process.env.CASOS.split(",").map(caso=>{ const [nombre,n] = caso.split(":"); return [nombre,Number(n)]; })
   : perfiles.flatMap(nombre=>volumenes.map(n=>[nombre,n]));
 const modos = (process.env.MODOS || "frio,cache,offline").split(",");
+const authMs = process.env.AUTH_MS === undefined ? undefined : Number(process.env.AUTH_MS);
 if (casos.some(([nombre,n])=>!Object.hasOwn(conjunto,nombre) || !Number.isInteger(n) || n < 1) ||
     !Number.isSafeInteger(repeticiones) || repeticiones < 1 ||
+    (authMs !== undefined && (!Number.isFinite(authMs) || authMs < 0)) ||
     modos.some(modo=>!["frio","cache","offline"].includes(modo)))
-  throw new Error("CASOS, REPETICIONES o MODOS inválidos");
+  throw new Error("CASOS, REPETICIONES, AUTH_MS o MODOS inválidos");
 
 function reemplazar(html,patron,sustituto){
   const nuevo = html.replace(patron,sustituto);
@@ -102,7 +104,7 @@ const variantes = await Promise.all(nombres.map(async nombre=>{
   return {nombre,root,html:instrumentar(html),worker,recursos:new Map(),trafico:null};
 }));
 const modulo = `
-const {perfil,uid,n,auth,datos,modo} = window.ficticio;
+const {perfil,uid,n,auth,cacheMs,datos,modo} = window.ficticio;
 const generarPedidos = ${generarPedidos.toString()};
 const meta = fromCache => ({fromCache,hasPendingWrites:false});
 const snap = (id,data,cache = false) => ({id,data:()=>data,exists:()=>data !== undefined,metadata:meta(cache)});
@@ -133,7 +135,7 @@ export const onSnapshot = (ref,opts,fn) => {
   };
   const reapertura = modo !== "frio";
   const timers = [];
-  if (reapertura) timers.push(setTimeout(()=>entregar(true,true),auth));
+  if (reapertura) timers.push(setTimeout(()=>entregar(true,true),cacheMs));
   if (modo === "frio" || modo === "cache" && opts?.includeMetadataChanges)
     timers.push(setTimeout(()=>entregar(false,!reapertura),datos));
   return () => timers.forEach(clearTimeout);
@@ -213,8 +215,8 @@ async function prepararContexto(nombre,n,variante){
   const {url} = variante;
   const context = await browser.newContext(nombre === "pc" ? {viewport:{width:1440,height:900}} : devices["Pixel 7"]);
   await context.route(/^https?:/,r => new URL(r.request().url()).origin === url ? r.continue() : r.abort());
-  await context.addInitScript(({n,perfil,uid,auth,datos}) => {
-    window.ficticio={n,perfil,uid,auth,datos,modo:sessionStorage.getItem("modo-medicion") || "frio"};
+  await context.addInitScript(({n,perfil,uid,auth,cacheMs,datos}) => {
+    window.ficticio={n,perfil,uid,auth,cacheMs,datos,modo:sessionStorage.getItem("modo-medicion") || "frio"};
     const m = window.medicion={renderizados:0,dom:0,lecturas:0,escrituras:0,escuchas:0,tareas:[],lecturaLocal:0,parseoLocal:0,alertasMs:0,operacionesCopia:[],ocio:[]};
     if (PerformanceObserver.supportedEntryTypes.includes("longtask"))
       new PerformanceObserver(l => m.tareas.push(...l.getEntries().map(e => [e.startTime,e.duration]))).observe({type:"longtask",buffered:true});
@@ -263,7 +265,7 @@ async function prepararContexto(nombre,n,variante){
       }
     };
     requestAnimationFrame(observar);
-  },{n,perfil,uid,auth:plan.auth,datos:plan.datos});
+  },{n,perfil,uid,auth:authMs ?? plan.auth,cacheMs:plan.auth,datos:plan.datos});
   const page = await context.newPage();
   page.setDefaultTimeout(25000);
   const cdp = await context.newCDPSession(page);
@@ -294,7 +296,8 @@ async function medir({page,context,cdp,variante},nombre,n,rep,modo,copia){
   }));
   const {metrics} = await cdp.send("Performance.getMetrics");
   const metricas = Object.fromEntries(metrics.filter(m=>["TaskDuration","ScriptDuration","LayoutDuration"].includes(m.name)).map(m=>[m.name,m.value*1000]));
-  const fila = {variante:variante.nombre,perfil:nombre,n,rep,modo,bytesCopia:modo==="frio"?0:Buffer.byteLength(copia),...trafico,...snapshot,...metricas};
+  const fila = {variante:variante.nombre,perfil:nombre,n,rep,modo,authMs:authMs ?? plan.auth,cacheMs:plan.auth,
+    bytesCopia:modo==="frio"?0:Buffer.byteLength(copia),...trafico,...snapshot,...metricas};
   filas.push(fila);
   return fila;
 }
