@@ -1,7 +1,7 @@
 const limite = 100;
 const motivos = new Set([
   "estado","permiso","sesion-restaurada","sesion-ausente","sesion-cerrada","perfil-confirmado","perfil-en-pausa",
-  "perfil-revocado","activacion-manual","baja-manual","permiso-en-pausa","almacen-error","almacen-recuperado",
+  "perfil-revocado","primera-activacion","intencion-ausente","activacion-manual","baja-manual","permiso-en-pausa","almacen-error","almacen-recuperado",
   "migracion","worker-actualizado","worker-control","worker-error","suscripcion-cambio","registro-ausente","token-recuperado",
   "reintento","reintento-programado","verificado","fallo","suspension","reanudacion","sin-conexion","reconexion"
 ]);

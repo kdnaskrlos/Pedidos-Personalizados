@@ -1,6 +1,7 @@
 # Bitácora de Pedidos Personalizados
 
 ## 2026-12-01 · Candidata v3.70.12
+- Revisión adicional del PR #20: un registro ausente se diagnostica sin restaurar la autorización. La suscripción al perfil se reintenta automáticamente ante errores transitorios.
 
 - Base oficial `149eb435`. Reproducidos tres fallos del interruptor al observar permisos temporales, restaurar una sesión sin cuenta y recibir una lectura fallida por BroadcastChannel.
 - La recuperación mantiene el ID y la baja manual. Ajustes y Mi cuenta incluyen historial local copiable sin información sensible. Caché `pedidos-v190`. La prueba física y la publicación quedan pendientes. [Auditoría](notificaciones-push.md)

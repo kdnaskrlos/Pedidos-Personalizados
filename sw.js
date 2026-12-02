@@ -42,7 +42,6 @@ self.addEventListener("fetch", e => {
 // Un único manejador de mensajes FCM de datos usa la misma notificación del
 // sistema con la app abierta o cerrada. No se inicializa otro worker de FCM.
 const PUSH_CACHE = "pedidos-push-v1";
-const vinculoPush = new URL("./.pedidos-push/dispositivo",self.location).href;
 const bajaPush = new URL("./.pedidos-push/baja",self.location).href;
 const mostrando = new Set();
 const idPushValido = id => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
@@ -60,11 +59,8 @@ self.addEventListener("push",e => {
         const baja = await (await cache.match(bajaPush))?.json();
         if (baja?.uid === datos.uid) return false;
         const intencion = await globalThis.almacenAvisos.leer();
-        if (intencion) return intencion.habilitado && intencion.entrega &&
+        return intencion?.habilitado && intencion.entrega &&
           intencion.uid === datos.uid && intencion.id === datos.dispositivo;
-        const registro = await cache.match(vinculoPush);
-        const vinculo = await registro?.json();
-        return datos.uid === vinculo?.uid && datos.dispositivo === vinculo?.id;
       } catch { return false; }
     };
     if (!await autorizado()) return;

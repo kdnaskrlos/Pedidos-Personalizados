@@ -149,3 +149,11 @@ Cuando se autorice una instalación con la candidata:
 4. Si el problema reaparece, copia el historial antes de cambiar permisos, borrar datos o volver a activar. Indica sistema, navegador o modo PWA y la hora aproximada. Comparte solo la línea diagnóstica o el historial local sin capturas que incluyan pedidos.
 
 Las regresiones unitarias simulan permisos, reconexión, autenticación, pérdida o rotación del token y fallos de lectura. Chromium usa IndexedDB, Cache Storage, Web Locks y service workers reales con perfil móvil emulado. También se comprueba reapertura de un handle cerrado, copia del historial y actualización de `pedidos-v189` a `pedidos-v190`. FCM y el comportamiento del sistema operativo no se validaron en Android o iOS físicos.
+
+### Revisión adicional del PR #20 · Intención ausente y suscripción al perfil
+
+Una lectura exitosa sin registro de intención se distingue de una lectura fallida. El historial usa `primera-activacion`, `intencion-ausente`, `almacen-error` y `baja-manual` para esos casos. Un marcador anónimo de que hubo intención o baja puede sobrevivir a la pérdida de IndexedDB. Solo sirve para el diagnóstico y para impedir que se vuelva a migrar un vínculo legado. El worker exige la autorización vigente en IndexedDB, y una instalación antigua migra su vínculo al abrir la app con la cuenta correspondiente. Un ID de dispositivo, una suscripción push o un registro remoto por sí solos no autorizan la entrega.
+
+Si el borrado de datos locales destruye también el marcador y el historial, el navegador ya no puede distinguir una instalación nueva de una instalación borrada. Se requiere activación explícita. Si solo desaparece la intención y queda el marcador, se puede identificar la ausencia inesperada, pero también se requiere activación explícita. El historial no se restaura desde Firebase.
+
+Ante un error terminal transitorio de la suscripción al perfil, la app pausa la sesión local y reabre la suscripción con espera progresiva de uno a 60 segundos mientras conserva la misma sesión de Auth. Mientras no haya conexión espera sin iniciar una escucha nueva. Requiere un perfil activo confirmado por el servidor, descarta respuestas de escuchas anteriores y cancela el reintento al salir o cambiar de cuenta. Un error de permisos no entra en ese bucle.

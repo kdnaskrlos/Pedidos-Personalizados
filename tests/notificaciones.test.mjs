@@ -165,6 +165,9 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
   vinculos.set(binding,{json:async () => ({uid:"uid123",id:"id-1"})});
   await lanzar("activate",{});
   assert.deepEqual(borradas,["pedidos-v189"]);
+  await lanzar("push",{data:{json:() => ({data:datos})}});
+  assert.equal(mostrados.length,0);
+  intencion = {uid:datos.uid,id:datos.dispositivo,habilitado:true,entrega:true};
   await Promise.all([lanzar("push",{data:{json:() => ({data:datos})}}),lanzar("push",{data:{json:() => ({data:datos})}})]);
   assert.equal(mostrados.length,1);
   await lanzar("notificationclick",{notification:{data:mostrados[0].opciones.data,close() {}}});
@@ -176,6 +179,7 @@ test("el mismo service worker muestra un aviso FCM y abre una URL segura, aunque
   await lanzar("pushsubscriptionchange",{});
   assert.equal(mensajes.at(-1).tipo,"pedidos-renovar-avisos");
   vinculos.clear();
+  intencion = undefined;
   await lanzar("push",{data:{json:() => ({data:{...datos,evento:"e2"}})}});
   assert.equal(mostrados.length,1);
   intencion = {uid:datos.uid,id:datos.dispositivo,habilitado:true,entrega:true};
@@ -207,6 +211,7 @@ function dispositivoSimulado(id, servidor) {
   const canales = [];
   const idLocal = Buffer.from(id).toString("hex").padEnd(36,"0");
   const claveRemota = (uid,dispositivo) => uid + "/" + (dispositivo === idLocal ? id : dispositivo);
+  const local = new Map([["cs-dispositivo-avisos",idLocal]]);
   const vigilancias = new Map();
   let reloj = 0, usuario = "ana", token = id + "-token", intentos = 0, bajas = 0, escrituras = 0;
   const guardado = new Map();
@@ -245,7 +250,7 @@ function dispositivoSimulado(id, servidor) {
     },
     clearTimeout:marca => typeof marca === "symbol" ? vigilancias.delete(marca) : clearTimeout(marca),
     isSecureContext:true,window:{Notification,PushManager:{},caches:{}},
-    Notification,navigator,caches:{open:async () => cache},localStorage:{getItem:() => idLocal},
+    Notification,navigator,caches:{open:async () => cache},localStorage:{getItem:k => local.get(k),setItem:(k,v) => local.set(k,v)},
     Date:{now:() => reloj}
   });
   const sesion = () => usuario ? {uid:usuario} : null;
@@ -759,4 +764,67 @@ test("el historial conserva los últimos 100 eventos al reabrir y filtra datos a
   assert.equal(historial.at(-1).ms,105000);
   assert.ok(historial.every(e => e.version === "v3.70.12" && e.motivo === "reanudacion"));
   assert.doesNotMatch(JSON.stringify(historial),/token-sensible|identificador-privado|cliente-ficticio|codigo/);
+});
+
+test("una lectura correcta sin intención distingue pérdida, primera activación y baja", async () => {
+  const servidor = new Map(), pc = dispositivoSimulado("pc",servidor);
+  pc.usarCanal();
+  const app = pc.abrir();
+  await app.cambiarSesion("ana",false);
+  assert.ok(!(await app.historial()).some(e => e.motivo === "intencion-ausente"));
+  await app.dispositivo(true);
+  await pc.almacenAvisos.cambiar(() => undefined);
+  await pc.legado();
+  await pc.emitirCanal();
+  assert.equal(app.estado().estado,"apagado");
+  const nueva = pc.abrir();
+  await nueva.cambiarSesion("ana",false);
+  assert.equal(nueva.estado().estado,"apagado");
+  assert.equal(await pc.almacenAvisos.leer(),undefined);
+  assert.equal(pc.contadores().intentos,1);
+  let eventos = await nueva.historial();
+  assert.ok(eventos.some(e => e.motivo === "primera-activacion"));
+  assert.ok(eventos.some(e => e.motivo === "intencion-ausente"));
+  assert.ok(!eventos.some(e => e.motivo === "almacen-error"));
+  await nueva.dispositivo(true);
+  await nueva.dispositivo(false);
+  await pc.almacenAvisos.cambiar(() => undefined);
+  await pc.legado();
+  const trasBaja = pc.abrir();
+  await trasBaja.cambiarSesion("ana",false);
+  assert.equal(trasBaja.estado().estado,"apagado");
+  assert.equal(await pc.almacenAvisos.leer(),undefined);
+  eventos = await trasBaja.historial();
+  assert.ok(eventos.some(e => e.motivo === "baja-manual"));
+});
+
+test("la suscripción al perfil se restablece tras un fallo temporal y se cancela al salir", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const fuente = html.slice(html.indexOf("function startMe(){"),html.indexOf("function startData("));
+  const S = {uid:"ana",me:{activo:true},unsubs:[]}, escuchas = [], temporizadores = new Map(), eventos = [];
+  let secuencia = 0;
+  runInNewContext(fuente + "\nstartMe();",{
+    S, navigator:{onLine:true}, doc:() => ({}), console:{warn(){}},
+    onSnapshot:(ref,opts,ok,error) => { escuchas.push({ok,error}); return () => {}; },
+    setTimeout:fn => { temporizadores.set(++secuencia,fn); return secuencia; },
+    clearTimeout:id => temporizadores.delete(id),
+    codigoSeguroAvisos:e => e.code,
+    pushPedidos:{evento:n => eventos.push(n),invalidarSesion:async (uid,conservar) => { assert.equal(conservar,true); },
+      cambiarSesion:async () => {},renovar(){}},
+    limpiarDatos(){},borrarArranque(){},route(){},startData(){},actualizarPendientes(){},sincronizarPendientes(){}
+  });
+  const correr = () => { const [id,fn] = [...temporizadores][0]; temporizadores.delete(id); fn(); };
+  const perfil = fromCache => ({exists:() => true,data:() => ({activo:true}),metadata:{fromCache}});
+  escuchas[0].error({code:"unavailable"});
+  assert.equal(S.me,false);
+  correr();
+  await escuchas[0].ok(perfil(false));
+  await escuchas[1].ok(perfil(true));
+  assert.equal(S.me,false);
+  await escuchas[1].ok(perfil(false));
+  assert.equal(S.me.activo,true);
+  assert.ok(eventos.includes("perfil-confirmado"));
+  escuchas[1].error({code:"unavailable"});
+  S.unsubs[0]();
+  assert.equal(temporizadores.size,0);
 });

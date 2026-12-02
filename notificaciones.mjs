@@ -9,6 +9,7 @@ const URL_APP = new URL("./",import.meta.url);
 const URL_VINCULO = new URL(".pedidos-push/dispositivo",URL_APP);
 const URL_BAJA = new URL(".pedidos-push/baja",URL_APP);
 const URL_WORKER = new URL("sw.js",URL_APP);
+const RASTRO_INTENCION = "cs-avisos-intencion-conocida";
 const CLAVE_LOCAL = "cs-dispositivo-avisos";
 const intervalo = 15 * 60000;
 const reintento = 60000;
@@ -104,7 +105,22 @@ export function crearNotificaciones({sesion,app,datos,actualizar,version,cargarM
   const comprobar = (id,gen) => {
     if (cerrando || !id || uid !== id || sesion()?.uid !== id || revision !== gen) throw new Error("La sesión cambió.");
   };
+  // Este rastro anónimo solo clasifica diagnósticos y veta una migración antigua.
+  // Nunca constituye consentimiento ni se usa para reconstruir una vinculación.
+  let rastro, ausenciaAnotada = false;
+  try { rastro = localStorage.getItem(RASTRO_INTENCION); } catch {}
   const adoptar = valor => {
+    if (valor && valor.uid === uid) {
+      rastro = valor.habilitado ? "activa" : "baja";
+      try { localStorage.setItem(RASTRO_INTENCION,rastro); } catch {}
+      ausenciaAnotada = false;
+    } else if (!valor && uid && !ausenciaAnotada) {
+      try { rastro = localStorage.getItem(RASTRO_INTENCION) || rastro; } catch {}
+      if (rastro !== "baja" && (intencion?.habilitado || rastro === "activa")) {
+        ausenciaAnotada = true;
+        evento("intencion-ausente",{etapa:"almacen"});
+      }
+    }
     ordenLectura++;
     if (valor?.generacion !== intencion?.generacion || !valor?.entrega) confirmada = null;
     intencion = valor?.uid === uid ? valor : null;
@@ -351,11 +367,16 @@ export function crearNotificaciones({sesion,app,datos,actualizar,version,cargarM
         if (guardado.entrega) await retirar(guardado.uid,{conservar:true,esperada:guardado,gen});
         return guardado;
       }
-      const legado = guardado ? null : await leerVinculo();
+      // Volver a leer el rastro compartido antes de considerar un vínculo legado.
+      let conocido = rastro;
+      try { conocido = localStorage.getItem(RASTRO_INTENCION) || conocido; } catch {}
+      if (conocido === "activa" || conocido === "baja") return;
+      const legado = await leerVinculo();
       if (gen !== revision) return;
       return almacen.cambiar(anterior => {
         if (gen !== revision) return anterior;
-        if (!anterior && legado?.uid) {
+        try { conocido = localStorage.getItem(RASTRO_INTENCION) || conocido; } catch {}
+        if (!anterior && !["activa","baja"].includes(conocido) && legado?.uid) {
           if (!idValido(legado.id)) throw errorAvisos("vinculo-invalido");
           migrado = true;
           return {uid:legado.uid,id:legado.id,generacion:crypto.randomUUID(),habilitado:true,entrega:legado.uid === id,registrado:true};
@@ -387,7 +408,7 @@ export function crearNotificaciones({sesion,app,datos,actualizar,version,cargarM
     adminActual = admin;
     const gen = ++revision;
     intencion = confirmada = diagnostico = null;
-    errorAlmacen = false;
+    errorAlmacen = ausenciaAnotada = false;
     abierto = listo = ocupado = renovando = error = cerrando = cargandoPreferencias = false;
     preferencias = vacias(admin);
     proximoIntento = 0;
@@ -482,9 +503,11 @@ export function crearNotificaciones({sesion,app,datos,actualizar,version,cargarM
         return {uid:id,id:anterior?.uid === id ? anterior.id : idDispositivo(),generacion,habilitado:true,entrega:false};
       });
       comprobar(id,gen);
+      if (actual?.generacion === generacion) {
+        evento(!previo && !rastro ? "primera-activacion" : "activacion-manual",{etapa:"almacen"});
+      }
       adoptar(actual);
       if (actual?.uid !== id || !actual.habilitado) return;
-      evento("activacion-manual",{etapa:"almacen"});
       canal?.postMessage("cambio");
       proximoIntento = 0;
     },"").then(() => renovar(true));

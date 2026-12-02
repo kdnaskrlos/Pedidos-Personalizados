@@ -1625,43 +1625,58 @@ function startMe(){
     borrarArranque();
     route();
   };
-  const un = onSnapshot(doc(S.db, "usuarios/" + uid), { includeMetadataChanges: true }, async s => {
-    if (!vigente || uid !== S.uid || s.metadata.hasPendingWrites) return;
-    const perfil = s.exists() ? s.data() : null;
-    if (!perfil?.activo) {
-      if (!s.metadata.fromCache || perfil || S.me) desactivar(s.metadata.fromCache);
-      return;
-    }
-    if (s.metadata.fromCache && (!S.me || exigeServidor)) return;
-    if (invalidando) {
-      const pendiente = ++observacion;
-      await invalidando;
-      if (!vigente || uid !== S.uid || pendiente !== observacion) return;
-      invalidando = null;
-    }
-    if (!s.metadata.fromCache && !perfilServidor) {
-      perfilServidor = true;
-      pushPedidos.evento("perfil-confirmado",{etapa:"sesion"});
-    }
-    exigeServidor = false;
-    const was = S.me;
-    S.me = perfil;
-    pushPedidos.cambiarSesion(uid,perfil.rol === "admin").then(() => pushPedidos.renovar());
-    if (!was || ["rol","soloAsignados","verPersonalizado","verSublimacion","bloquear","eliminar"].some(k => was[k] !== perfil[k])) {
-      limpiarDatos();
-      startData();
-    }
-    route();
-    actualizarPendientes();
-    sincronizarPendientes();
-  }, e => {
-    console.warn(e);
-    if (vigente && uid === S.uid) {
-      pushPedidos.evento("fallo",{etapa:"sesion",codigo:codigoSeguroAvisos(e)});
-      desactivar(true);
-    }
-  });
-  S.unsubs.push(() => { vigente = false; un(); });
+  let un, temporizador, demora = 1000, escucha = 0;
+  const transitorios = new Set(["unavailable","deadline-exceeded","aborted","internal","resource-exhausted"]);
+  const suscribir = () => {
+    if (!vigente || uid !== S.uid) return;
+    if (escucha && !navigator.onLine) { temporizador = setTimeout(suscribir,demora); return; }
+    const intento = ++escucha;
+    un = onSnapshot(doc(S.db, "usuarios/" + uid), { includeMetadataChanges: true }, async s => {
+      if (!vigente || uid !== S.uid || intento !== escucha || s.metadata.hasPendingWrites) return;
+      const perfil = s.exists() ? s.data() : null;
+      if (!perfil?.activo) {
+        if (!s.metadata.fromCache || perfil || S.me) desactivar(s.metadata.fromCache);
+        return;
+      }
+      if (s.metadata.fromCache && (!S.me || exigeServidor)) return;
+      if (invalidando) {
+        const pendiente = ++observacion;
+        await invalidando;
+        if (!vigente || uid !== S.uid || intento !== escucha || pendiente !== observacion) return;
+        invalidando = null;
+      }
+      if (!s.metadata.fromCache && !perfilServidor) {
+        demora = 1000;
+        perfilServidor = true;
+        pushPedidos.evento("perfil-confirmado",{etapa:"sesion"});
+      }
+      exigeServidor = false;
+      const was = S.me;
+      S.me = perfil;
+      pushPedidos.cambiarSesion(uid,perfil.rol === "admin").then(() => pushPedidos.renovar());
+      if (!was || ["rol","soloAsignados","verPersonalizado","verSublimacion","bloquear","eliminar"].some(k => was[k] !== perfil[k])) {
+        limpiarDatos();
+        startData();
+      }
+      route();
+      actualizarPendientes();
+      sincronizarPendientes();
+    }, e => {
+      console.warn(e);
+      if (vigente && uid === S.uid && intento === escucha) {
+        escucha++;
+        pushPedidos.evento("fallo",{etapa:"sesion",codigo:codigoSeguroAvisos(e)});
+        desactivar(true);
+        if (transitorios.has(e.code)) {
+          pushPedidos.evento("reintento-programado",{etapa:"sesion",espera:demora / 1000});
+          temporizador = setTimeout(suscribir,demora);
+          demora = Math.min(demora * 2,60000);
+        }
+      }
+    });
+  };
+  suscribir();
+  S.unsubs.push(() => { vigente = false; clearTimeout(temporizador); un?.(); });
 }
 function startData(keep){
   S.dataUnsubs.forEach(u => u());
