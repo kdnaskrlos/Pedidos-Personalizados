@@ -1711,6 +1711,17 @@ test("el visor abre con miniatura y cancela referencias alejadas al navegar o ce
         return foto(1600);
       }}]);
     };
+    window.dimensionesCodificadas = async () => {
+      const lienzo = document.createElement("canvas");
+      lienzo.width = 3200; lienzo.height = 800;
+      const entrada = await new Promise(resolve => lienzo.toBlob(resolve,"image/png"));
+      const {data,mini} = await toDataURL(entrada);
+      return Promise.all([data,mini].map(src => new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => resolve([img.naturalWidth,img.naturalHeight]);
+        img.src = src;
+      })));
+    };
   `);
   const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
   let navegador;
@@ -1720,6 +1731,7 @@ test("el visor abre con miniatura y cancela referencias alejadas al navegar o ce
     await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
     await page.goto(url);
     await page.waitForFunction(() => !!window.abrirVisorPrueba);
+    assert.deepEqual(await page.evaluate(() => window.dimensionesCodificadas()),[[1600,400],[240,60]]);
     await page.evaluate(() => window.abrirVisorPrueba());
     const visor = page.getByRole("dialog",{name:"Referencias"});
     await visible(visor);

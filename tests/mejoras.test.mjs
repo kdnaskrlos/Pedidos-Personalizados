@@ -244,3 +244,41 @@ test("una miniatura en espera deja capacidad para abrir el original", async () =
   activas.get("mini3")("mini3");
   assert.deepEqual(await Promise.all(minis),["mini0","mini1","mini2","mini3"]);
 });
+
+test("una sesión larga expulsa referencias antiguas y conserva las usadas recientemente", async () => {
+  const {crearCacheFotos} = await import("../fotos-cache.mjs");
+  let lecturas = 0;
+  const fotos = crearCacheFotos(async id => { lecturas++; return String(id); });
+  for (let id = 0; id < 600; id++) await fotos.obtener(id);
+  assert.equal(lecturas,600);
+  assert.equal(await fotos.obtener(599),"599");
+  assert.equal(lecturas,600);
+  assert.equal(await fotos.obtener(0),"0");
+  assert.equal(lecturas,601);
+});
+
+test("la copia de arranque evita escrituras repetidas y descarta guardados de otra cuenta", async () => {
+  const html = await readFile(new URL("../index.html",import.meta.url),"utf8");
+  const codigo = html.slice(html.indexOf("let arrGuardado, arrPendiente;"),html.indexOf("// Fecha corta para la barra superior"));
+  const S = {uid:"a",me:{activo:true},sistema:{iniciado:true},pedidos:{p:{estado:"pendiente"}}};
+  const programadas = new Map(), escrituras = [];
+  let id = 0;
+  const {guardar} = runInNewContext(codigo + "\n({guardar:guardarArranque})",{
+    S,ARR:"cs-arranque",arrT:0,window:{},
+    localStorage:{setItem:(clave,valor) => escrituras.push([clave,JSON.parse(valor)])},
+    setTimeout:fn => { programadas.set(++id,fn); return id; },
+    clearTimeout:id => programadas.delete(id)
+  });
+  const ejecutar = () => { const tareas = [...programadas.values()]; programadas.clear(); tareas.forEach(fn=>fn()); };
+  for (let i=0;i<100;i++) guardar();
+  assert.equal(programadas.size,1);
+  ejecutar();
+  for (let i=0;i<100;i++) guardar();
+  ejecutar();
+  assert.equal(escrituras.length,1);
+  S.pedidos = {p:{estado:"listo"}};
+  guardar();
+  S.uid = "b";
+  ejecutar();
+  assert.equal(escrituras.length,1);
+});
