@@ -4,6 +4,7 @@
 
 - Auditoría de arranque con CPU y red limitadas, cinco repeticiones por escenario y datos ficticios. En móvil en frío, Auth empieza a restaurar la sesión mientras carga Firestore. Se aprovecha el tiempo ocioso para preparar la copia local y se reutilizan cálculos por fecha. Ajustes ofrece un diagnóstico copiable sin información de clientes. Caché `pedidos-v193`. [Auditoría](rendimiento-v3.70.15.md)
 - Se formalizaron las responsabilidades de ChatGPT, Codex y el propietario. [AGENTS.md](../AGENTS.md)
+- La comparación final completó 240 aperturas por versión y una repetición dirigida de tres casos. La mejora se concentra en el arranque móvil en frío. Las diferencias de reapertura y escritorio requieren comprobación física. [PR #23](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/23)
 
 ## 2026-12-02 · v3.70.14 publicada
 
