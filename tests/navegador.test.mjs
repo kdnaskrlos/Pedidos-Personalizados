@@ -1558,6 +1558,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
       await caches.open("pedidos-v192");
       await caches.open("pedidos-v193");
       await caches.open("pedidos-v194");
+      await caches.open("pedidos-v195");
       await (await caches.open("pedidos-push-v1")).put("/.pedidos-push/dispositivo",new Response(JSON.stringify(registro)));
       await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
@@ -1571,7 +1572,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     });
     await page.waitForFunction(async () => {
       const claves = await caches.keys();
-      return claves.includes("pedidos-v195") && !["pedidos-v192","pedidos-v193","pedidos-v194"].some(clave => claves.includes(clave));
+      return claves.includes("pedidos-v196") && !["pedidos-v192","pedidos-v193","pedidos-v194","pedidos-v195"].some(clave => claves.includes(clave));
     });
     await page.evaluate(() => caches.delete("pedidos-push-v1"));
     await page.reload();
@@ -1598,7 +1599,7 @@ test("una actualización PWA conserva la intención y el estado pendiente con In
     await visible(page.getByText("Historial copiado.",{exact:true}));
     const copia = await page.evaluate(() => window.textoCopiado);
     assert.match(copia,/v3\.70\.12 · suspension/);
-    assert.match(copia,/v3\.70\.16 · worker-actualizado/);
+    assert.match(copia,/v3\.70\.17 · worker-actualizado/);
     assert.doesNotMatch(copia,/secreto-ensayo/);
   } finally {
     await navegador?.close();
@@ -1730,7 +1731,7 @@ test("Ajustes copia solo tiempos y estado local en el diagnóstico de arranque",
     await page.getByRole("button",{name:"Diagnóstico de arranque",exact:true}).click();
     const informe = page.getByRole("textbox",{name:"Tiempos de arranque"});
     const texto = await informe.inputValue();
-    assert.match(texto,/^Pedidos v3\.70\.16\nSin conexión al consultar/);
+    assert.match(texto,/^Pedidos v3\.70\.17\nSin conexión al consultar/);
     for (const fase of ["Antes de Auth","Restauración de sesión","Lectura de copia local",
       "Deserialización de copia local","Primer render","Espera del snapshot local"]) {
       assert.match(texto,new RegExp("^"+fase+" · \\d+ ms$","m"));
@@ -1869,6 +1870,7 @@ test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar ref
       cargar:id => cargarMiniVisible(document.querySelector('#app img[data-mini="' + id + '"]')),
       estado:() => ({lecturas,observadas}),
       editar:() => {
+        invalidarReferencias(new Set(["nueva"]));
         S.pedidos = {...pedidos,p:{...pedidos.p,imagenes:["editada"]}};
         return pintar("pedidos");
       },
@@ -1901,14 +1903,16 @@ test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar ref
       await page.evaluate(async () => { await miniPrueba.cargar("nueva"); await miniPrueba.cargar("historica"); });
       await page.waitForFunction(() => document.querySelector('img[data-mini="nueva"]')?.naturalWidth === 240);
       const resultados = await page.evaluate(() => {
+        const imgOriginal = document.querySelector('img[data-mini="nueva"]');
         const resultados = [];
         for (const vista of ["resumen","avisos","resumen"]) {
           miniPrueba.pintar(vista);
-          resultados.push(Object.fromEntries(miniPrueba.pintar("pedidos")));
+          resultados.push({src:Object.fromEntries(miniPrueba.pintar("pedidos")),
+            reusada:imgOriginal === document.querySelector('img[data-mini="nueva"]')});
         }
         return resultados;
       });
-      assert.deepEqual(resultados,Array.from({length:3},() => ({nueva:true,historica:true})));
+      assert.deepEqual(resultados,Array.from({length:3},() => ({src:{nueva:true,historica:true},reusada:true})));
       const anchoAlDibujar = await page.evaluate(() => new Promise(resolve => {
         miniPrueba.pintar("avisos");
         miniPrueba.pintar("pedidos");
@@ -1942,4 +1946,162 @@ test("las miniaturas reaparecen en el mismo render y se invalidan al cambiar ref
       await page.close();
     }
   } finally { await navegador?.close(); server.close(); }
+});
+
+test("miniaturas de 100 y 500 pedidos aparecen durante la transición y se conservan al recorrer los listados", {timeout:140000}, async t => {
+  const {server,url} = await appDePrueba(`
+    const n = Number(new URLSearchParams(location.search).get("pedidos")), lecturas = new Map(), visitadas = new Set();
+    const dia = ymd(today0()), formato = i => String(i).padStart(4,"0");
+    const lienzo = document.createElement("canvas");
+    lienzo.width = lienzo.height = 240;
+    const ctx = lienzo.getContext("2d"), datos = ctx.createImageData(240,240);
+    const pedidos = Object.fromEntries(Array.from({length:n},(_,i) => {
+      const tipo = i % 2 ? "sublimacion" : "personalizado";
+      const estado = i % 4 < 2 ? "pendiente" : "entregado";
+      const id = "prueba-" + formato(i);
+      return [id,{_id:id,tipo,estado,codigo:(i % 2 ? "S-" : "P-") + formato(i),
+        tema:"Diseño " + formato(i),cliente:{nombre:"Cliente " + formato(i)},creadoPor:"ana",
+        fechaEntrega:i < 12 ? dia : ymd(new Date(Date.now()+86400000)),items:[],imagenes:["ref"+i],
+        revisar:i === 0,revisarPor:"ana",revisarEn:dia}];
+    }));
+    let regreso = false;
+    leerFoto = async ref => {
+      lecturas.set(ref.id,(lecturas.get(ref.id) || 0) + 1);
+      const i = Number(ref.id.slice(3,-2));
+      if (regreso) await new Promise(resolve => setTimeout(resolve,1500));
+      let semilla = i + 17;
+      for (let k=0;k<datos.data.length;k+=4) {
+        semilla = (Math.imul(1664525,semilla) + 1013904223) >>> 0;
+        const x = k / 4 % 240, y = Math.floor(k / 960);
+        const trama = (semilla >>> 24) & (i % 3 === 0 ? 127 : 63);
+        datos.data[k] = (x*.45 + y*.3 + i + trama) % 256;
+        datos.data[k+1] = (x*.2 + y*.65 + trama) % 256;
+        datos.data[k+2] = (240 - y*.55 + i*.4 + trama) % 256;
+        datos.data[k+3] = 255;
+      }
+      ctx.putImageData(datos,0,0);
+      ctx.fillStyle = "#dd16b6"; ctx.fillRect(85,85,70,70);
+      ctx.fillStyle = "#f4ede2"; ctx.font = "bold 28px sans-serif"; ctx.fillText(formato(i),12,38);
+      const src = lienzo.toDataURL("image/webp",.6);
+      return {data:() => ({data:src})};
+    };
+    Object.assign(S,{sistema:{iniciado:true},me:{activo:true,rol:"admin",nombre:"Ana de prueba"},
+      uid:"ana",auth:{currentUser:{uid:"ana"}},db:getFirestore(initializeApp(firebaseConfig)),
+      online:true,pedidos,view:"pedidos"});
+    window.labFotos = {
+      lecturas:() => lecturas.size,
+      recorrer: async () => {
+        for (const filtro of ["pendientes","entregados"]) for (const tab of ["personalizado","sublimacion"]) {
+          S.filtro = filtro; S.tab = tab; scrollTo(0,0); doRender();
+          const imagenes = [...document.querySelectorAll(".col:not(.off) img[data-mini]")];
+          for (let i=0;i<imagenes.length;i+=7) {
+            imagenes[i].scrollIntoView({block:"start",behavior:"instant"});
+            const encima = imagenes.slice(i,i+7).filter(img => img.getBoundingClientRect().top < innerHeight-70);
+            const tope = performance.now() + 2000;
+            while (encima.some(img => !img.naturalWidth) && performance.now() < tope)
+              await new Promise(requestAnimationFrame);
+            encima.filter(img => img.naturalWidth).forEach(img => visitadas.add(img.dataset.mini));
+          }
+        }
+        regreso = true;
+        scrollTo(0,0);
+      },
+      resumen() {
+        let bytes = 0, retenidas = 0;
+        for (const id of lecturas.keys()) {
+          const src = fotoCache.enMemoria(id);
+          if (src) { retenidas++; bytes += 2*src.length; }
+        }
+        const total = [...lecturas.values()].reduce((a,b) => a+b,0);
+        return {total,distintas:lecturas.size,visitadas:visitadas.size,retenidas,bytes,
+          nodos:typeof miniaturasVistas === "undefined" ? 0 : miniaturasVistas.size,
+          bytesNodos:typeof pesoMiniaturasVistas === "undefined" ? 0 : pesoMiniaturasVistas,
+          heap:performance.memory?.usedJSHeapSize};
+      },
+      animar: () => { S.view = "avisos"; doRender(); S.filtro = "pendientes"; S.tab = "personalizado"; S.view = "pedidos"; doRender(); }
+    };
+    doRender();
+  `);
+  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+  const navegador = await chromium.launch({executablePath,args:["--no-sandbox","--enable-precise-memory-info"]});
+  const carpeta = process.env.MINIATURAS_CAPTURAS;
+  if (carpeta) await mkdir(carpeta,{recursive:true});
+  const resultados = [];
+  try {
+    for (const [n,opciones] of [[100,{viewport:{width:1280,height:850}}],[500,devices["Pixel 7"]]]) {
+      const page = await navegador.newPage({...opciones,deviceScaleFactor:1,reducedMotion:"no-preference",
+        colorScheme:"light"});
+      await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
+      const cdp = await page.context().newCDPSession(page);
+      await page.goto(url + "?pedidos=" + n);
+      await page.waitForFunction(() => window.labFotos && document.querySelector('img[data-mini="ref0"]')?.naturalWidth);
+      assert.ok(await page.evaluate(() => labFotos.lecturas()) < n);
+      await page.evaluate(() => labFotos.recorrer());
+      await cdp.send("HeapProfiler.collectGarbage");
+      const antes = await page.evaluate(() => labFotos.resumen());
+      assert.equal(antes.visitadas,n);
+      assert.equal(antes.distintas,n);
+
+      const comprobarFotograma = async (contenedor,selector,tiempo,etapa) => {
+        const centro = await page.evaluate(async ({contenedor,selector,tiempo}) => {
+          const animaciones = document.querySelector(contenedor).getAnimations({subtree:true});
+          if (!animaciones.length) throw new Error("No se encontró la transición");
+          for (const animacion of animaciones) {
+            animacion.pause();
+            animacion.currentTime = tiempo;
+          }
+          await new Promise(requestAnimationFrame);
+          const img = document.querySelector(selector);
+          const {x,y,width,height} = img.getBoundingClientRect();
+          return {x:Math.floor(x+width/2),y:Math.floor(y+height/2)};
+        },{contenedor,selector,tiempo});
+        const captura = await page.screenshot(carpeta ? {path:`${carpeta}/${n}-${etapa}.png`} : {});
+        const [r,g,b] = await page.evaluate(async ({png,x,y}) => {
+          const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png),c => c.charCodeAt(0))],{type:"image/png"}));
+          const lienzo = document.createElement("canvas"); lienzo.width = lienzo.height = 1;
+          const ctx = lienzo.getContext("2d"); ctx.drawImage(bitmap,x,y,1,1,0,0,1,1);
+          const rgb = [...ctx.getImageData(0,0,1,1).data]; bitmap.close();
+          return rgb;
+        },{png:captura.toString("base64"),...centro});
+        await page.evaluate(contenedor => document.querySelector(contenedor).getAnimations({subtree:true}).forEach(a => a.play()),contenedor);
+        return r > g + 55 && b > g + 42;
+      };
+
+      const fotogramas = [];
+      for (let vuelta=0; vuelta<2; vuelta++) {
+        await page.evaluate(() => labFotos.animar());
+        fotogramas.push(await comprobarFotograma("#app .main",'#app img[data-mini="ref0"]',80,"pedidos-"+vuelta));
+      }
+      const buscar = page.getByRole("textbox",{name:"Buscar pedidos"});
+      await buscar.fill("Diseño 0003");
+      const tabSublimacion = page.locator('[data-tab="sublimacion"]:visible');
+      if (await tabSublimacion.isVisible()) await tabSublimacion.click();
+      await visible(page.locator('#app img[data-mini="ref3"]:visible'));
+      await buscar.fill("");
+      await page.locator('[data-filtro="entregados"]:visible').click();
+      if (await tabSublimacion.isVisible()) await tabSublimacion.click();
+      await visible(page.locator('#app img[data-mini="ref3"]:visible'));
+      await page.evaluate(() => scrollTo(0,0));
+      await page.locator('[data-act="agenda"]:visible').click();
+      const lista = page.locator(".agov img[data-mini]").first();
+      await visible(lista);
+      const selector = '.agov img[data-mini="' + await lista.getAttribute("data-mini") + '"]';
+      fotogramas.push(await comprobarFotograma(".agov",selector,85,"calendario"));
+      await page.evaluate(() => document.querySelector(".agov").close());
+      await oculto(page.locator(".agov"));
+      await page.locator('[data-view="avisos"]:visible').click();
+      await page.locator('[data-act="revisar"]:visible').click();
+      fotogramas.push(await comprobarFotograma(".ov:has(.rvmd)",'.rvmd img[data-mini="ref0"]',85,"cambios"));
+      await cdp.send("HeapProfiler.collectGarbage");
+      const despues = await page.evaluate(() => labFotos.resumen());
+      t.diagnostic(JSON.stringify({pedidos:n,antes,despues,fotogramas}));
+      resultados.push({n,antes,despues,fotogramas});
+      await page.close();
+    }
+    for (const {n,antes,despues,fotogramas} of resultados) {
+      assert.deepEqual(fotogramas,[true,true,true,true],`Píxeles visibles durante las transiciones con ${n} pedidos`);
+      assert.equal(despues.total,antes.total,`Lecturas tras regresar con ${n} pedidos`);
+      assert.equal(antes.retenidas,n,`Referencias conservadas tras recorrer ${n} pedidos`);
+    }
+  } finally { await navegador.close(); server.close(); }
 });

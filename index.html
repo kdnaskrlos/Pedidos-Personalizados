@@ -1286,7 +1286,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.16";
+const VERSION = "v3.70.17";
 const tiemposArranque = {};
 const duracionesArranque = {};
 function marcarArranque(etapa,ms){ tiemposArranque[etapa] ??= ms ?? performance.now(); }
@@ -1678,7 +1678,7 @@ function limpiarDatos(){
   S.anuncios = {}; S.resp = null; S.pendientes = []; S.errorCola = false;
   problemaEnvio.clear();
   Object.keys(BORRAR).forEach(id => delete BORRAR[id]);
-  fotoCache.limpiar();
+  limpiarFotos();
   F = null;
   [...NAV.stack].reverse().forEach(ov => ov.close());
 }
@@ -1799,14 +1799,18 @@ function startData(keep){
       }
       S.pedidos = all;
     } else if (!estadoCambio) return;
-    const retirados = (completo ? Object.keys(previos) : cambiados).filter(id => {
+    const retirados = new Set(), referencias = new Set();
+    for (const id of completo ? Object.keys(previos) : cambiados) {
       const antes = previos[id]?.imagenes, ahora = S.pedidos[id]?.imagenes;
-      return antes?.some(foto => !ahora?.includes(foto));
-    });
-    if (retirados.length) {
-      fotoCache.limpiar();
+      for (const foto of antes || []) if (!ahora?.includes(foto)) {
+        retirados.add(id);
+        referencias.add(foto);
+      }
+    }
+    if (retirados.size) {
+      invalidarReferencias(referencias);
       [...NAV.stack].reverse().forEach(ov => {
-        if (retirados.includes(ov.dataset.pedidoReferencias)) ov.close();
+        if (retirados.has(ov.dataset.pedidoReferencias)) ov.close();
       });
     }
     render();
@@ -2336,7 +2340,11 @@ async function vincularFotosHistoricas(){
     if (link && !datos.pedidoId) ops.push([foto.ref.path, link, true]);
   }
   await escribirRespaldo(ops);
-  fotoCache.limpiar();
+  if (ops.length) {
+    invalidarReferencias(new Set(ops.map(([,link]) => link.baseId)));
+    loadFotos($("#app"));
+    NAV.stack.forEach(loadFotos);
+  }
   render();
   toast(`${ops.length} fotos vinculadas${compartidas ? ` · ${compartidas} referencias compartidas requieren revisión` : ""}`);
 }
@@ -2439,9 +2447,11 @@ const revisarList = () => pedidosList().filter(p => p.revisar).sort((a, b) => St
 function openRevisar(){
   if (!perm().admin) return;
   const ov = modal(`<div class="mh"><h2>Cambios del equipo</h2><button class="ib" data-close>${I("x")}</button></div><div class="mb" id="rvb"></div>`, "rvmd");
-  let draw = () => {
+  const cuerpo = $("#rvb",ov);
+  let anterior;
+  const draw = () => {
     const l = revisarList();
-    $("#rvb", ov).innerHTML = l.length ? l.map(p => { const T = TIPOS[p.tipo], im = (p.imagenes || [])[0]; return `<div class="oc2 rvcard" role="button" tabindex="0" style="--c:${T.c}" data-rvver="${esc(p._id)}">
+    const html = l.length ? l.map(p => { const T = TIPOS[p.tipo], im = (p.imagenes || [])[0]; return `<div class="oc2 rvcard" role="button" tabindex="0" style="--c:${T.c}" data-rvver="${esc(p._id)}">
         <div class="oc2-side"><span class="oc2-code">${esc(p.codigo || "")}</span>${im ? `<img class="oc2-img" data-mini="${esc(im)}" alt="" decoding="async">` : `<span class="oc2-img oc2-noimg">${I(T.icon)}</span>`}</div>
         <div class="oc2-main">
           <div class="oc2-top"><b class="oc2-name">${esc(p.cliente && p.cliente.nombre)}</b><button type="button" class="rvok" data-rvdel="${esc(p._id)}" title="Descartar" aria-label="Descartar">${I("check")}</button></div>
@@ -2450,8 +2460,12 @@ function openRevisar(){
           <div class="rvc">${(p.revisarCambios || []).map(c => `<span>${esc(c)}</span>`).join("")}</div>
         </div>
       </div>`; }).join("") : `<p class="note rvempty">${I("check")}No hay cambios pendientes por revisar.</p>`;
+    if (html !== anterior) {
+      anterior = html;
+      cuerpo.innerHTML = html;
+    }
+    loadFotos(cuerpo);
   };
-  const draw0 = draw; draw = () => { draw0(); loadFotos($("#rvb", ov)); };
   draw(); const t = setInterval(() => { if (!document.body.contains(ov)) return clearInterval(t); draw(); }, 1500);
   ov.addEventListener("click", e => {
     const x = e.target.closest("[data-rvdel]"), v = !x && e.target.closest("[data-rvver]");
@@ -3224,10 +3238,11 @@ function overlay(el){
     if (!fromPop) navSilentBack();
     if (![...document.querySelectorAll(".ov,.dp-ov,.lbx,.tsplit")].some(x => x !== el && !x._cerrando)) document.body.style.overflow = "";
     // Salida: la ventana baja y se desvanece antes de quitarse
-    if (MENOS_MOV) return el.remove();
+    const quitar = () => { el.remove(); depurarMiniaturas(); };
+    if (MENOS_MOV) return quitar();
     const c = caja(); if (c) c.animate([{opacity:1, transform:"none"}, {opacity:0, transform:"translateY(14px) scale(.985)"}], {duration:120, easing:"ease-in", fill:"forwards"});
-    el.animate([{opacity:1}, {opacity:0}], {duration:130, easing:"ease-in", fill:"forwards"}).onfinish = () => el.remove();
-    setTimeout(() => el.isConnected && el.remove(), 400);
+    el.animate([{opacity:1}, {opacity:0}], {duration:130, easing:"ease-in", fill:"forwards"}).onfinish = quitar;
+    setTimeout(() => el.isConnected && quitar(), 400);
   };
   return el;
 }
@@ -3556,7 +3571,7 @@ const fotoCache = crearCacheFotos(async clave => {
     if (clave.endsWith("_m") && e.code === "permission-denied") return "";
     throw e;
   }
-},{miniaturas:{maxBytes:5 * 1024 ** 2,maxEntradas:192}});
+},{maxBytes:35 * 1024 ** 2,maxEntradas:704,miniaturas:{maxBytes:32 * 1024 ** 2,maxEntradas:640}});
 function sesionFotosValida(){
   return S.me?.activo && S.uid && S.auth?.currentUser?.uid === S.uid;
 }
@@ -3575,16 +3590,91 @@ async function loadMini(id,opciones){
 }
 
 const fotosObservadas = new Map();
+const miniaturasVistas = new Map();
+let pesoMiniaturasVistas = 0;
+const limiteMiniaturasVistas = 12 * 1024 ** 2;
+
+function olvidarMiniatura(id) {
+  const entrada = miniaturasVistas.get(id);
+  if (!entrada) return;
+  pesoMiniaturasVistas -= entrada.peso;
+  miniaturasVistas.delete(id);
+}
+function depurarMiniaturas() {
+  // Un nodo separado de la página puede seguir apuntando al listado anterior.
+  for (const {img} of miniaturasVistas.values()) if (!img.isConnected) img.remove();
+}
+function mostrarMiniatura(img,src,disponible) {
+  if (disponible) {
+    img.decoding = "sync";
+    img.loading = "lazy";
+  }
+  img.addEventListener("load",() => {
+    if (!img.isConnected || img.getAttribute("src") !== src || !sesionFotosValida()) return;
+    const peso = img.naturalWidth * img.naturalHeight * 4;
+    if (!peso || peso > limiteMiniaturasVistas) return;
+    const id = img.dataset.mini;
+    olvidarMiniatura(id);
+    miniaturasVistas.set(id,{img,peso});
+    pesoMiniaturasVistas += peso;
+    while (pesoMiniaturasVistas > limiteMiniaturasVistas || miniaturasVistas.size > 64)
+      olvidarMiniatura(miniaturasVistas.keys().next().value);
+  },{once:true});
+  img.src = src;
+}
+function reponerMiniatura(destino) {
+  const id = destino.dataset.mini, entrada = miniaturasVistas.get(id);
+  if (!entrada) return false;
+  const {img} = entrada;
+  if (img.isConnected) return false; // Puede seguir visible debajo de una ventana.
+  for (const {name} of [...img.attributes]) {
+    if (name !== "src" && !destino.hasAttribute(name)) img.removeAttribute(name);
+  }
+  for (const {name,value} of destino.attributes) {
+    if (name !== "decoding" && img.getAttribute(name) !== value) img.setAttribute(name,value);
+  }
+  img.decoding = "sync";
+  destino.replaceWith(img);
+  miniaturasVistas.delete(id);
+  miniaturasVistas.set(id,entrada);
+  return true;
+}
 const observadorFotos = typeof IntersectionObserver === "function" ? new IntersectionObserver(entradas => {
   for (const entrada of entradas) if (entrada.isIntersecting) cargarMiniVisible(entrada.target);
 },{rootMargin:"160px"}) : null;
 function liberarFotos(root) {
+  depurarMiniaturas();
   for (const [img,control] of fotosObservadas) {
     if (img.isConnected && !root?.contains(img)) continue;
     observadorFotos?.unobserve(img);
     control.abort();
     fotosObservadas.delete(img);
   }
+}
+function retirarMiniaturas(referencias) {
+  for (const [img,control] of fotosObservadas) {
+    if (referencias && !referencias.has(img.dataset.mini)) continue;
+    observadorFotos?.unobserve(img);
+    control.abort();
+    fotosObservadas.delete(img);
+  }
+  for (const img of document.querySelectorAll("img[data-mini][src]")) {
+    if (!referencias || referencias.has(img.dataset.mini)) img.removeAttribute("src");
+  }
+}
+function invalidarReferencias(referencias) {
+  for (const id of referencias) {
+    fotoCache.invalidar(id);
+    fotoCache.invalidar(id + "_m");
+    olvidarMiniatura(id);
+  }
+  retirarMiniaturas(referencias);
+}
+function limpiarFotos() {
+  fotoCache.limpiar();
+  miniaturasVistas.clear();
+  pesoMiniaturasVistas = 0;
+  retirarMiniaturas();
 }
 async function cargarMiniVisible(img){
   const control = fotosObservadas.get(img);
@@ -3593,20 +3683,21 @@ async function cargarMiniVisible(img){
   try {
     if (!img.isConnected) return;
     const src = await loadMini(img.dataset.mini,{signal:control.signal});
-    if (img.isConnected && !control.signal.aborted && /^data:image\//.test(src)) img.src = src;
+    if (img.isConnected && !control.signal.aborted && /^data:image\//.test(src)) mostrarMiniatura(img,src,false);
   } catch { /* Se conserva el espacio; un render posterior puede reintentar. */ }
-  finally { fotosObservadas.delete(img); }
+  finally { if (fotosObservadas.get(img) === control) fotosObservadas.delete(img); }
 }
 function loadFotos(root){
   liberarFotos();
   if (!sesionFotosValida()) return;
   root.querySelectorAll("img[data-mini]:not([src])").forEach(img => {
     if (fotosObservadas.has(img)) return;
+    if (reponerMiniatura(img)) return;
     const id = img.dataset.mini;
     const mini = fotoCache.enMemoria(id + "_m");
     const src = mini === "" ? fotoCache.enMemoria(id) : mini;
     if (src) {
-      img.src = src;
+      mostrarMiniatura(img,src,true);
       return;
     }
     if (src === "") return;
