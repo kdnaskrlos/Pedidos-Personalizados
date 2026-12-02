@@ -1444,13 +1444,16 @@ const S = {
   online:navigator.onLine, view:"resumen", tab:"personalizado", filtro:"pendientes", q:"",
   unsubs:[], installEvt:null
 };
+let cfgPrevio, cfgProcesado;
 const cfg = () => {
+  if (cfgProcesado && cfgPrevio === S.cfgRaw) return cfgProcesado;
+  cfgPrevio = S.cfgRaw;
   const r = S.cfgRaw || {}, cat = Object.assign({}, DEF.cat, r.cat || {});
   // Firestore no admite listas dentro de listas: los colores se guardan como {n, h}
   cat.colores = (cat.colores || []).map(x => Array.isArray(x) ? x : [x.n, x.h || ""]).filter(x => x[0]);
   // Antes las tallas Plus estaban dentro de las de adulto: se separan (2XL en adelante)
   if (r.cat && r.cat.tallasAdulto && !r.cat.tallasPlus) { cat.tallasPlus = r.cat.tallasAdulto.filter(esPlusTxt); cat.tallasAdulto = r.cat.tallasAdulto.filter(t => !esPlusTxt(t)); }
-  return {negocio:DEF.negocio, dias:(r.dias ?? DEF.dias), pais:"58", plantilla:r.plantilla || DEF.plantilla, diasRetiro:(r.diasRetiro ?? DEF.diasRetiro), plantillaRetiro:r.plantillaRetiro || DEF.plantillaRetiro, plantillaSaludo:r.plantillaSaludo || DEF.plantillaSaludo, duracionAvisos:(r.duracionAvisos ?? DEF.duracionAvisos), cat};
+  return cfgProcesado = {negocio:DEF.negocio, dias:(r.dias ?? DEF.dias), pais:"58", plantilla:r.plantilla || DEF.plantilla, diasRetiro:(r.diasRetiro ?? DEF.diasRetiro), plantillaRetiro:r.plantillaRetiro || DEF.plantillaRetiro, plantillaSaludo:r.plantillaSaludo || DEF.plantillaSaludo, duracionAvisos:(r.duracionAvisos ?? DEF.duracionAvisos), cat};
 };
 const loginEmail = (u, k) => `${u}.${k}@comicshop-pedidos.app`;
 const pinPass = pin => "cs-" + pin;
@@ -1469,7 +1472,14 @@ function nameOf(usuario){
   const u = Object.values(S.usuarios).find(x => x.usuario === usuario);
   return (u && u.nombre) || usuario;
 }
-const pedidosList = () => Object.values(S.pedidos);
+let pedidosFuente, pedidosVista;
+const pedidosList = () => {
+  if (pedidosFuente !== S.pedidos) {
+    pedidosFuente = S.pedidos;
+    pedidosVista = Object.values(pedidosFuente);
+  }
+  return pedidosVista;
+};
 
 /* ================= Notificaciones personales ================= */
 const preferenciaAvisos = uid => doc(S.db,"usuarios",uid,"preferencias","notificaciones");
@@ -1524,7 +1534,7 @@ async function atenderAvisoPedido() {
     const actual = await getDocFromServer(doc(S.db,"pedidos",id));
     if (uid !== S.uid || uid !== S.auth.currentUser?.uid || !S.me?.activo) return;
     if (!actual.exists()) throw new Error("Pedido no disponible");
-    S.pedidos[id] = {...actual.data(),_id:id};
+    S.pedidos = {...S.pedidos,[id]:{...actual.data(),_id:id}};
     openDetail(id);
   } catch {
     if (uid === S.uid) toast("El pedido no está disponible. Comprueba tu acceso y conexión.",true);
@@ -1547,7 +1557,7 @@ function boot(){
   catch(e) { S.db = getFirestore(S.app); }
   onSnapshot(doc(S.db, "sistema/estado"), s => { S.sistema = s.exists() ? s.data() : null; route(); }, e => { console.warn(e); if (S.me) return; gateMsg("alert", "No se pudo conectar", "Revisa tu conexión a internet. Si eres el administrador, verifica que publicaste las reglas de Firestore (GUIA.md, paso 4)."); });
   onAuthStateChanged(S.auth, u => {
-    const cop = leerArranque(), uid = u?.uid || null;
+    const uid = u?.uid || null, cop = uid ? leerArranque() : null;
     stopSubs();
     S.authReady = true; S.uid = uid; S.me = null;
     pushPedidos.cambiarSesion(uid,cop?.uid === uid && cop.me.rol === "admin");
@@ -1627,6 +1637,7 @@ function route(){
   atenderAvisoPedido();
 }
 function limpiarDatos(){
+  S.pisosAlineados = null;
   (S.dataUnsubs || []).forEach(u => u());
   S.dataUnsubs = [];
   S.gen = (S.gen || 0) + 1;
@@ -1733,12 +1744,28 @@ function startData(keep){
     const o = {}; s.forEach(d => o[d.id] = d.data()); S.usuarios = o; render();
   }, err("usuarios")));
   const pr = perm(), parts = {};
-  let nSubs = 0;
-  const merge = () => {
-    if (keep && Object.keys(parts).length < nSubs) return;
-    const all = {}; Object.values(parts).forEach(m => Object.assign(all, m));
-    Object.keys(BORRAR).forEach(id => delete all[id]);
-    S.pedidos = all; render();
+  let nSubs = 0, publicado = false;
+  const merge = (cambiados, estadoCambio = false) => {
+    const fuentes = Object.values(parts);
+    if (keep && fuentes.length < nSubs) {
+      if (estadoCambio) render();
+      return;
+    }
+    if (!publicado || !cambiados) {
+      const all = Object.assign({},...fuentes);
+      Object.keys(BORRAR).forEach(id => delete all[id]);
+      S.pedidos = all;
+      publicado = true;
+    } else if (cambiados.length) {
+      const all = {...S.pedidos};
+      for (const id of cambiados) {
+        const pedido = Object.hasOwn(BORRAR,id) ? null : fuentes.reduce((prev,parte) => parte[id] || prev,null);
+        if (pedido) all[id] = pedido;
+        else delete all[id];
+      }
+      S.pedidos = all;
+    } else if (!estadoCambio) return;
+    render();
   };
   S.remerge = merge;
   const sub = (key, q) => {
@@ -1747,9 +1774,28 @@ function startData(keep){
     add(onSnapshot(q, { includeMetadataChanges: true }, s => {
       if (gen !== S.gen || (!keep && !verificada && s.metadata.fromCache)) return;
       if (!s.metadata.fromCache) verificada = true;
-      const m = {}; s.forEach(d => m[d.id] = {...d.data(), _id:d.id}); parts[key] = m;
-      S.cache = s.metadata.fromCache; if (!S.cache) S.reintento = false; merge();
-      if (key === "todo" && !S.cache && !s.metadata.hasPendingWrites) alinearContadores(Object.values(m)).catch(e => console.warn("alineación", e.code || e.message));
+      let parte = parts[key], cambiados = [];
+      if (!parte) {
+        parte = parts[key] = Object.create(null);
+        // Firestore calcula docChanges desde el snapshot anterior del SDK,
+        // que puede ser uno de caché descartado por las comprobaciones locales.
+        s.forEach(d => {
+          parte[d.id] = {...d.data(), _id:d.id};
+          cambiados.push(d.id);
+        });
+      } else {
+        for (const {type,doc:d} of s.docChanges()) {
+          if (type === "removed") delete parte[d.id];
+          else parte[d.id] = {...d.data(), _id:d.id};
+          cambiados.push(d.id);
+        }
+      }
+      const estadoCambio = S.cache !== s.metadata.fromCache;
+      S.cache = s.metadata.fromCache;
+      if (!S.cache) S.reintento = false;
+      merge(cambiados,estadoCambio);
+      if (key === "todo" && !S.cache && !s.metadata.hasPendingWrites && (cambiados.length || estadoCambio || !S.pisosAlineados))
+        alinearContadores(Object.values(parte)).catch(e => console.warn("alineación", e.code || e.message));
     }, err("pedidos-" + key)));
   };
   const col = collection(S.db, "pedidos");
@@ -1829,22 +1875,39 @@ function renderBootstrap(){
 }
 
 /* ================= Render principal ================= */
+let alertasFuente, alertasConfig, alertasMinuto, alertasVista;
 function alertas(){
-  const d = cfg().dias, l = pedidosList();
-  const pend = l.filter(p => (p.estado || "pendiente") === "pendiente" && p.fechaEntrega);
-  return {
-    pend: l.filter(p => (p.estado || "pendiente") === "pendiente"),
-    vencidos: pend.filter(p => daysUntil(p.fechaEntrega) < 0).sort((a,b) => a.fechaEntrega.localeCompare(b.fechaEntrega)),
-    proximos: pend.filter(p => { const n = daysUntil(p.fechaEntrega); return n >= 0 && n <= d; }).sort((a,b) => a.fechaEntrega.localeCompare(b.fechaEntrega)),
-    avisar: l.filter(p => p.estado === "listo" && !p.avisado),
-    retiro: l.filter(p => p.estado === "listo" && p.avisado && p.avisadoEn && (Date.now() - Date.parse(p.avisadoEn)) / 86400000 >= cfg().diasRetiro && !(p.posponerHasta && daysUntil(p.posponerHasta) > 0)).sort((a, b) => String(a.avisadoEn).localeCompare(b.avisadoEn))
-  };
+  const config = cfg(), minuto = Math.floor(Date.now() / 60000);
+  if (alertasVista && alertasFuente === S.pedidos && alertasConfig === config && alertasMinuto === minuto) return alertasVista;
+  alertasFuente = S.pedidos; alertasConfig = config; alertasMinuto = minuto;
+  const pend = [], vencidos = [], proximos = [], avisar = [], retiro = [];
+  let sinRetirar = 0;
+  for (const p of pedidosList()) {
+    if ((p.estado || "pendiente") === "pendiente") {
+      pend.push(p);
+      if (!p.fechaEntrega) continue;
+      const dias = daysUntil(p.fechaEntrega);
+      if (dias < 0) vencidos.push(p);
+      else if (dias <= config.dias) proximos.push(p);
+    } else if (p.estado === "listo") {
+      if (!p.avisado) avisar.push(p);
+      else {
+        sinRetirar++;
+        if (p.avisadoEn && (Date.now() - Date.parse(p.avisadoEn)) / 86400000 >= config.diasRetiro &&
+            !(p.posponerHasta && daysUntil(p.posponerHasta) > 0)) retiro.push(p);
+      }
+    }
+  }
+  const ordenar = (a,b) => a.fechaEntrega.localeCompare(b.fechaEntrega);
+  return alertasVista = {pend,vencidos:vencidos.sort(ordenar),proximos:proximos.sort(ordenar),avisar,sinRetirar,
+    retiro:retiro.sort((a,b) => String(a.avisadoEn).localeCompare(String(b.avisadoEn)))};
 }
+
 let renderQ = false;
 // Copia local para abrir la app al instante; se actualiza sola mientras se usa
 const ARR = "cs-arranque";
 function leerArranque(){ try { const c = JSON.parse(localStorage.getItem(ARR) || "null"); return c && c.uid && c.me && c.sistema ? c : null; } catch(e) { return null; } }
-function borrarArranque(){ try { localStorage.removeItem(ARR); } catch(e) {} }
+function borrarArranque(){ arrGuardado = arrPendiente = null; try { localStorage.removeItem(ARR); } catch(e) {} }
 let arrT = 0;
 // Fotos: primero la copia del teléfono (instantánea, también sin internet); si no está, se pide a internet
 async function leerFoto(ref){
@@ -1856,13 +1919,27 @@ async function leerFoto(ref){
     throw e;
   }
 }
+let arrGuardado, arrPendiente;
 function guardarArranque(){
+  if (!S.uid || !S.me?.activo || !S.sistema) return;
+  const c = {uid:S.uid, me:S.me, sistema:S.sistema, cfgRaw:S.cfgRaw, usuarios:S.usuarios, anuncios:S.anuncios, resp:S.resp, pedidos:S.pedidos};
+  const igual = anterior => anterior && Object.keys(c).every(k => c[k] === anterior[k]);
+  if (igual(arrPendiente) || !arrPendiente && igual(arrGuardado)) return;
+  arrPendiente = c;
   clearTimeout(arrT);
   arrT = setTimeout(() => {
-    if (!S.uid || !S.me || !S.me.activo || !S.sistema) return;
-    const c = {uid:S.uid, me:S.me, sistema:S.sistema, cfgRaw:S.cfgRaw, usuarios:S.usuarios, anuncios:S.anuncios, resp:S.resp, pedidos:S.pedidos};
-    try { localStorage.setItem(ARR, JSON.stringify(c)); }
-    catch(e) { try { delete c.pedidos; localStorage.setItem(ARR, JSON.stringify(c)); } catch(e2) {} }
+    const guardar = () => {
+      if (arrPendiente !== c || c.uid !== S.uid || !S.me?.activo) return;
+      arrPendiente = null;
+      try { localStorage.setItem(ARR, JSON.stringify(c)); arrGuardado = c; }
+      catch { try {
+        const {pedidos,...ligero} = c;
+        localStorage.setItem(ARR, JSON.stringify(ligero));
+        arrGuardado = c;
+      } catch {} }
+    };
+    if (window.requestIdleCallback) requestIdleCallback(guardar,{timeout:1000});
+    else guardar();
   }, 1500);
 }
 // Fecha corta para la barra superior: "Martes 10 nov"
@@ -2324,7 +2401,7 @@ function viewResumen(a, pr){
       ${tile("var(--soon)","clock","Entregas pronto", a.proximos.length, `próximos ${cfg().dias} días`, "avisos", "aviso-proximos")}
       ${tile("var(--err)","alert","Vencidos", a.vencidos.length, a.vencidos.length ? "revisar hoy" : "todo al día", "avisos", "aviso-vencidos")}
       ${tile("var(--t-info)","msg","Por avisar", a.avisar.length, "clientes con pedido listo", "avisar")}
-      ${(() => { const n = pedidosList().filter(p => p.estado === "listo" && p.avisado).length; return tile("var(--t-violet)","bag","Sin retirar", n, n === 1 ? "cliente avisado que no ha retirado" : "clientes avisados que no han retirado", "retirar"); })()}
+      ${(() => { const n = a.sinRetirar; return tile("var(--t-violet)","bag","Sin retirar", n, n === 1 ? "cliente avisado que no ha retirado" : "clientes avisados que no han retirado", "retirar"); })()}
       ${pr.admin ? (() => { const n = revisarList().length; return tile("var(--t-pink, #db2777)","edit","Cambios", n, n ? (n === 1 ? "pedido editado por el equipo" : "pedidos editados por el equipo") : "sin cambios por revisar", "revisar"); })() : ""}
     </div>
     ${pr.admin && S.me.rol === "admin" ? `<button class="pill demo ${hayDemo() ? "on" : ""}" id="demoBtn">${I("flask")}Modo prueba${hayDemo() ? " · activo" : ""}</button>` : ""}
@@ -2336,8 +2413,9 @@ function viewPedidos(a, pr){
   if (!tipos.length) return `<div class="card"><p class="note">Todavía no tienes permiso para ver pedidos. Pídeselo al administrador.</p></div>`;
   if (!tipos.includes(S.tab)) S.tab = tipos[0];
   const fl = [["pendientes","Pendientes"],["avisar","Por avisar"],["retirar","Sin retirar"],["entregados","Entregados"]];
+  const listas = Object.fromEntries(tipos.map(t => [t,filtrar(t)]));
   const col = t => {
-    const l = filtrar(t), T = TIPOS[t];
+    const l = listas[t], T = TIPOS[t];
     return `<section class="col ${S.tab === t ? "" : "off"}" style="--c:${T.c}">
       <div class="colhead tint"><span class="chip">${I(T.icon)}</span><h2>${T.label}</h2><span class="n">${l.length}</span><button class="btn sm add" data-act="nuevo" data-tipo="${t}">${I("plus")}Nuevo</button></div>
       ${l.length ? l.map(cardHTML).join("") : `<div class="empty">${S.q ? "Sin resultados para la búsqueda" : "No hay pedidos en esta lista"}</div>`}
@@ -2350,7 +2428,7 @@ function viewPedidos(a, pr){
         <button type="button" class="search-clear" aria-label="Limpiar búsqueda" ${S.q ? "" : "hidden"}>${I("x")}</button></div>
       <div class="seg">${fl.map(([k, t]) => `<button data-filtro="${k}" aria-pressed="${!S.q && S.filtro === k}">${t}</button>`).join("")}</div>
     </div>
-    ${tipos.length > 1 ? `<div class="tipotabs">${tipos.map(t => `<button style="--c:${TIPOS[t].c}" data-tab="${t}" aria-pressed="${S.tab === t}">${(TIPOS[t].corto || TIPOS[t].label).toUpperCase()} · ${filtrar(t).length}</button>`).join("")}</div>` : ""}
+    ${tipos.length > 1 ? `<div class="tipotabs">${tipos.map(t => `<button style="--c:${TIPOS[t].c}" data-tab="${t}" aria-pressed="${S.tab === t}">${(TIPOS[t].corto || TIPOS[t].label).toUpperCase()} · ${listas[t].length}</button>`).join("")}</div>` : ""}
     <div class="cols" style="${tipos.length === 1 ? "grid-template-columns:minmax(0,1fr)" : ""}">${tipos.map(col).join("")}</div>`;
 }
 function dueTag(p){
@@ -2525,13 +2603,15 @@ async function alinearContadores(pedidos, limites = {}){
     if (!Object.keys(limites).length) return;
     await S.alineando.catch(() => {});
   }
-  const uid = S.uid;
+  const uid = S.uid, gen = S.gen;
   try {
     const pisos = Object.fromEntries(Object.keys(TIPOS).map(tipo => [tipo, limites[tipo] || 0]));
     for (const p of pedidos) {
       if (!Object.hasOwn(pisos, p.tipo) || p.demo) continue;
       pisos[p.tipo] = Math.max(pisos[p.tipo], consecutivoDe(p.tipo, p.codigo) ?? 0);
     }
+    const firma = JSON.stringify(pisos);
+    if (!Object.keys(limites).length && S.pisosAlineados === firma) return;
     const refs = Object.keys(pisos).map(tipo => [tipo, doc(S.db, "contadores", tipo)]);
     S.alineando = runTransaction(S.db, async tx => {
       const estados = await Promise.all(refs.map(([,ref]) => tx.get(ref)));
@@ -2543,6 +2623,7 @@ async function alinearContadores(pedidos, limites = {}){
       });
     });
     await S.alineando;
+    if (uid === S.uid && gen === S.gen) S.pisosAlineados = firma;
     S.errorAlinear = false;
     if (uid === S.uid && !Object.keys(limites).length) sincronizarPendientes();
   } catch(e) {
