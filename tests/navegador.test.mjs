@@ -648,7 +648,9 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
     assert.equal(await ajustesNotificaciones.locator('[data-nt-tipo="estado"]').isChecked(),false);
     await page.locator('.side [data-view="resumen"]:visible').click();
     for (const tab of paginas) {
-      await tab.waitForFunction(() => !!navigator.serviceWorker.controller && !!localStorage.getItem("cs-arranque"));
+      // Al volver al resumen, el historial sale de la vista o ventana anterior
+      // de forma asíncrona. La recarga prueba el arranque desde ese estado.
+      await tab.waitForFunction(() => !history.state?.cs && !!navigator.serviceWorker.controller && !!localStorage.getItem("cs-arranque"));
       await tab.reload();
       await visible(tab.locator(".shell"));
       await tab.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -666,6 +668,7 @@ test("escritorio y móvil: login, altas offline en varios clientes, recarga, sin
       const enlace = tab.locator('[data-act="cola"]');
       await visible(enlace);
       await oculto(tab.locator(".oc2-code"));
+      await tab.waitForFunction(() => !history.state?.cs);
       await tab.reload();
       await visible(enlace);
     }
