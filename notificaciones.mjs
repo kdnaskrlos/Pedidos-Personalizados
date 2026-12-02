@@ -1,4 +1,5 @@
 import "./notificaciones-almacen.js";
+import {codigoSeguro,crearHistorialAvisos} from "./notificaciones-historial.mjs";
 import {claveVapid,regionAvisos} from "./push-config.mjs";
 
 const SDK_MESSAGING = "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
@@ -6,25 +7,23 @@ const SDK_FUNCTIONS = "https://www.gstatic.com/firebasejs/10.12.2/firebase-funct
 const CACHE = "pedidos-push-v1";
 const URL_APP = new URL("./",import.meta.url);
 const URL_VINCULO = new URL(".pedidos-push/dispositivo",URL_APP);
+const URL_BAJA = new URL(".pedidos-push/baja",URL_APP);
 const URL_WORKER = new URL("sw.js",URL_APP);
 const CLAVE_LOCAL = "cs-dispositivo-avisos";
 const intervalo = 15 * 60000;
 const reintento = 60000;
 const vacias = admin => ({ediciones:admin,nuevos:false,estado:false});
 
-// No se muestran mensajes, datos del SDK ni códigos fuera de esta lista.
-const codigos = new Set([
-  "permission-denied","unauthenticated","unavailable","deadline-exceeded","aborted","resource-exhausted",
-  "messaging/unsupported-browser","messaging/indexed-db-unsupported","messaging/permission-blocked",
-  "messaging/token-subscribe-failed","messaging/token-subscribe-no-token","messaging/token-update-failed",
-  "messaging/token-update-no-token","messaging/token-unsubscribe-failed","messaging/invalid-sw-registration",
-  "installations/request-failed","worker-no-activo","worker-distinto","token-invalido","suscripcion-no-retirada",
-  "vinculo-invalido","SecurityError","QuotaExceededError","NotAllowedError","InvalidStateError","AbortError"
-]);
 const errorAvisos = code => Object.assign(new Error(code),{code});
-const codigoSeguro = error => [error?.code,error?.name].find(codigo => codigos.has(codigo)) || "fallo";
 const tokenValido = token => typeof token === "string" && token.length >= 32 && token.length <= 4096 && !/\s/.test(token);
 const idValido = id => typeof id === "string" && /^[a-f0-9-]{36}$/.test(id);
+
+function permisoActual() {
+  try {
+    const valor = Notification.permission;
+    return ["granted","denied","default"].includes(valor) ? valor : "desconocido";
+  } catch { return "desconocido"; }
+}
 
 function compatible() {
   return globalThis.isSecureContext && "Notification" in window && "PushManager" in window &&
@@ -56,19 +55,42 @@ function idDispositivo() {
 }
 
 // La intención persiste incluso cuando no se puede confirmar el registro remoto.
-export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging = () => import(SDK_MESSAGING)}) {
+export function crearNotificaciones({sesion,app,datos,actualizar,version,cargarMessaging = () => import(SDK_MESSAGING)}) {
   const almacen = globalThis.almacenAvisos;
+  const historial = crearHistorialAvisos(almacen,version);
   let canal;
   try { canal = new BroadcastChannel("pedidos-avisos"); } catch {}
   let uid, intencion, confirmada, adminActual = false, abierto = false, cargandoPreferencias = false;
   let ocupado = false, renovando = false, listo = false, cerrando = false;
   let preferencias = vacias(false), mensaje = "", error = false, revision = 0;
   let proximoIntento = 0, demora = reintento, forzarRenovacion = false;
-  let diagnostico, restauracionPendiente = false;
+  let diagnostico, restauracionPendiente = false, ordenLectura = 0, permisoVisto, estadoVisto, errorAlmacen = false;
+  const evento = historial.anotar;
+  globalThis.addEventListener?.("pedidos-avisos-almacen-reabierto",() => evento("almacen-recuperado",{etapa:"almacen"}));
+  function dibujar() {
+    const actual = estado().estado;
+    if (actual !== estadoVisto) {
+      estadoVisto = actual;
+      evento("estado",{estado:actual});
+    }
+    actualizar();
+  }
+  function observarPermiso() {
+    const permiso = permisoActual();
+    if (permiso !== permisoVisto) {
+      if (permisoVisto && permiso === "granted" && intencion?.habilitado) proximoIntento = 0;
+      permisoVisto = permiso;
+      evento("permiso",{permiso,etapa:"permiso"});
+      dibujar();
+    }
+    return permiso;
+  }
   const informar = (gen,fase,codigo) => {
     if (gen !== revision) return;
+    if (codigo !== "comprobando" && (diagnostico?.fase !== fase || diagnostico.codigo !== codigo))
+      evento(codigo === "verificado" ? "verificado" : "fallo",{etapa:fase,codigo});
     diagnostico = {fase,codigo};
-    actualizar();
+    dibujar();
   };
   async function paso(gen,fase,operacion) {
     informar(gen,fase,"comprobando");
@@ -83,25 +105,73 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
     if (cerrando || !id || uid !== id || sesion()?.uid !== id || revision !== gen) throw new Error("La sesión cambió.");
   };
   const adoptar = valor => {
+    ordenLectura++;
     if (valor?.generacion !== intencion?.generacion || !valor?.entrega) confirmada = null;
     intencion = valor?.uid === uid ? valor : null;
-    actualizar();
+    dibujar();
   };
+  async function leerIntencion(gen) {
+    const orden = ++ordenLectura;
+    let actual;
+    try { actual = await almacen.leer(); }
+    catch (error) {
+      if (gen === revision && orden === ordenLectura) {
+        confirmada = null;
+        if (!errorAlmacen) evento("almacen-error",{etapa:"almacen",codigo:codigoSeguro(error)});
+        errorAlmacen = true;
+        informar(gen,"almacen",codigoSeguro(error));
+      }
+      throw error;
+    }
+    if (gen !== revision || orden !== ordenLectura) return;
+    if (errorAlmacen) {
+      errorAlmacen = false;
+      evento("almacen-recuperado",{etapa:"almacen"});
+    }
+    adoptar(actual);
+    return actual;
+  }
   if (canal) canal.onmessage = async () => {
     const gen = revision;
-    const actual = await almacen.leer().catch(() => null);
-    if (gen === revision) adoptar(actual);
+    try {
+      const actual = await leerIntencion(gen);
+      if (gen === revision && actual?.uid === uid && actual.habilitado) await aplicarBaja(actual,gen);
+    } catch { /* Una lectura fallida conserva la intención conocida. */ }
   };
   const estado = () => {
-    const habilitado = compatible() && !!intencion?.habilitado && Notification.permission === "granted";
+    const permiso = permisoActual(), habilitado = !!intencion?.habilitado;
+    const verificado = habilitado && permiso === "granted" && confirmada === intencion.generacion && !cerrando;
     return {
-      estado:!compatible() ? "incompatible" : Notification.permission === "denied" ? "bloqueado" :
-        !claveVapid ? "configuracion" : !listo ? "cargando" : !habilitado ? "apagado" :
-        confirmada === intencion.generacion ? "activo" : "pendiente",
+      estado:!compatible() ? "incompatible" : !claveVapid ? "configuracion" :
+        !listo || restauracionPendiente || errorAlmacen && !intencion ? "cargando" :
+        permiso === "denied" ? "bloqueado" : !habilitado ? "apagado" :
+        permiso !== "granted" ? "permiso-pendiente" : verificado ? "activo" : "pendiente",
+      permiso,registro:verificado ? "verificado" : habilitado ? permiso === "granted" ? "pendiente" : "en-pausa" : "sin-intencion",
       diagnostico:diagnostico && {...diagnostico,espera:Math.max(0,Math.ceil((proximoIntento - Date.now()) / 1000))},
       habilitado,preferencias,ocupado,permitePreferencias:abierto && !cargandoPreferencias && listo,mensaje,error
     };
   };
+
+  async function leerBaja(intencion) {
+    const marca = await (await (await cacheAvisos())?.match(URL_BAJA))?.json();
+    return marca?.uid === intencion.uid ? marca : null;
+  }
+
+  async function suspenderPermiso(actual,gen,permiso) {
+    if (!actual?.habilitado || !actual.entrega) return;
+    confirmada = null;
+    const generacion = crypto.randomUUID();
+    const pausa = await paso(gen,"permiso",() => almacen.cambiar(anterior =>
+      gen === revision && anterior?.generacion === actual.generacion && anterior.entrega &&
+      permisoActual() !== "granted" ? {...anterior,entrega:false,generacion} : anterior));
+    if (gen !== revision) return;
+    adoptar(pausa);
+    if (pausa?.generacion === generacion) {
+      evento("permiso-en-pausa",{etapa:"permiso",permiso});
+      canal?.postMessage("cambio");
+      await cerrarAvisos().catch(() => {});
+    }
+  }
 
   async function prepararFCM(gen) {
     const reg = await paso(gen,"worker",async () => {
@@ -141,8 +211,10 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
       await conservar();
       const actual = await almacen.leer();
       comprobar(id,gen);
-      if (!actual?.habilitado || actual.generacion !== generacion || Notification.permission !== "granted")
+      if (!actual?.habilitado || actual.generacion !== generacion || permisoActual() !== "granted" || await leerBaja(actual))
         throw new Error("La autorización de avisos cambió.");
+      comprobar(id,gen);
+      if (permisoActual() !== "granted") throw new Error("La autorización de avisos cambió.");
       return actual;
     };
     const registro = await vigente();
@@ -191,14 +263,18 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
           return datos.existeDispositivo(id,dispositivo);
         });
         if (existe) { informar(gen,"token",codigoSeguro(error)); throw error; }
+        evento("registro-ausente",{etapa:"firestore"});
       }
       await limpiarTokenAnterior();
+      evento("token-recuperado",{etapa:"token"});
       reemplazado = true;
       token = await obtenerToken();
     }
     if (!await guardar(token,registro.registrado && !reemplazado)) {
+      evento("registro-ausente",{etapa:"firestore"});
       await limpiarTokenAnterior();
       await guardar(await obtenerToken(),false);
+      evento("token-recuperado",{etapa:"token"});
     }
     await vigente();
     const nuevo = await paso(gen,"almacen",() => almacen.cambiar(actual => actual?.generacion === generacion ?
@@ -211,21 +287,44 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
     canal?.postMessage("cambio");
   }
 
-  async function retirar(id,{conservar = false} = {}) {
-    const legado = !await almacen.leer() && await leerVinculo().catch(() => null);
+  async function retirar(id,{conservar = false,esperada,gen = revision} = {}) {
+    const legado = await leerVinculo().catch(() => null);
     const generacion = crypto.randomUUID();
     const actual = await almacen.cambiar(anterior => {
-      if (anterior && anterior.uid !== id) return anterior;
+      if (gen !== revision || anterior && anterior.uid !== id || esperada && anterior?.generacion !== esperada.generacion)
+        return anterior;
       const dispositivo = anterior?.id || (legado?.uid === id && legado.id) || idDispositivo();
       return {uid:id,id:dispositivo,generacion,habilitado:conservar && !!(anterior?.habilitado || !anterior && legado?.uid === id),
         entrega:false,registrado:!!(anterior?.registrado || !anterior && legado?.uid === id),
         limpieza:!!(anterior?.limpieza || !conservar && (anterior?.habilitado || !anterior && legado?.uid === id))};
     });
-    if (actual?.generacion !== generacion) return null;
+    if (gen !== revision || actual?.generacion !== generacion) return null;
     if (uid === id) adoptar(actual);
     canal?.postMessage("cambio");
     await Promise.allSettled([quitarVinculo(),cerrarAvisos()]);
     return actual;
+  }
+
+  async function guardarBaja(id,gen) {
+    try { return await retirar(id,{gen}); }
+    catch (error) {
+      if (gen === revision) {
+        confirmada = null;
+        evento("almacen-error",{etapa:"almacen",codigo:codigoSeguro(error)});
+        const cache = await cacheAvisos();
+        if (gen === revision) await cache?.put(URL_BAJA,new Response(JSON.stringify({uid:id,marca:crypto.randomUUID()})));
+        canal?.postMessage("cambio");
+      }
+      throw error;
+    }
+  }
+
+  async function aplicarBaja(actual,gen) {
+    const marca = await leerBaja(actual);
+    if (!marca) return actual;
+    const baja = await retirar(actual.uid,{esperada:actual,gen});
+    if (baja && (await leerBaja(actual))?.marca === marca.marca) await (await cacheAvisos())?.delete(URL_BAJA);
+    return baja;
   }
 
   async function limpiar(baja,conservar) {
@@ -243,24 +342,34 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
   }
 
   async function restaurar(id,gen) {
+    let migrado = false;
     const actual = await paso(gen,"migracion",async () => {
       const guardado = await almacen.leer();
       if (gen !== revision) return;
-      if (guardado?.uid === id) return guardado;
+      if (guardado?.uid === id) return aplicarBaja(guardado,gen);
+      if (guardado) {
+        if (guardado.entrega) await retirar(guardado.uid,{conservar:true,esperada:guardado,gen});
+        return guardado;
+      }
       const legado = guardado ? null : await leerVinculo();
       if (gen !== revision) return;
       return almacen.cambiar(anterior => {
         if (gen !== revision) return anterior;
-        if (!anterior && legado?.uid === id) {
+        if (!anterior && legado?.uid) {
           if (!idValido(legado.id)) throw errorAvisos("vinculo-invalido");
-          return {uid:id,id:legado.id,generacion:crypto.randomUUID(),habilitado:true,entrega:true,registrado:true};
+          migrado = true;
+          return {uid:legado.uid,id:legado.id,generacion:crypto.randomUUID(),habilitado:true,entrega:legado.uid === id,registrado:true};
         }
-        if (anterior?.uid === id || !anterior && !legado) return anterior;
-        return {uid:id,id:idDispositivo(),generacion:crypto.randomUUID(),habilitado:false,entrega:false};
+        return anterior;
       });
     });
     if (gen !== revision) return;
     restauracionPendiente = false;
+    if (errorAlmacen) {
+      errorAlmacen = false;
+      evento("almacen-recuperado",{etapa:"almacen"});
+    }
+    if (migrado) evento("migracion",{etapa:"migracion"});
     diagnostico = actual?.habilitado ? {fase:"migracion",codigo:"comprobando"} : null;
     adoptar(actual);
     // La nueva vinculación ya es duradera antes de retirar el formato anterior.
@@ -269,33 +378,43 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
 
   async function cambiarSesion(id,admin) {
     if (id === uid && !cerrando) {
-      if (admin !== adminActual && !abierto) { preferencias = vacias(admin); actualizar(); }
+      if (admin !== adminActual && !abierto) { preferencias = vacias(admin); dibujar(); }
       adminActual = admin;
       return;
     }
+    const previo = uid;
     uid = id;
     adminActual = admin;
     const gen = ++revision;
     intencion = confirmada = diagnostico = null;
+    errorAlmacen = false;
     abierto = listo = ocupado = renovando = error = cerrando = cargandoPreferencias = false;
     preferencias = vacias(admin);
     proximoIntento = 0;
     demora = reintento;
     forzarRenovacion = false;
     mensaje = "";
-    if (compatible() && !id) {
+    evento(id ? "sesion-restaurada" : "sesion-ausente",{etapa:"sesion"});
+    if (compatible() && (!id || previo && previo !== id)) {
       try {
         const anterior = await almacen.leer() || await leerVinculo();
-        if (gen === revision && anterior?.uid && anterior.habilitado !== false) await retirar(anterior.uid);
-      } catch {}
+        if (gen === revision && anterior?.uid && anterior.habilitado !== false && (!id || anterior.uid === previo))
+          await retirar(anterior.uid,{conservar:true,esperada:anterior,gen});
+      } catch (error) { evento("almacen-error",{etapa:"almacen",codigo:codigoSeguro(error)}); }
     }
     if (gen !== revision) return;
     restauracionPendiente = compatible() && !!id;
     if (restauracionPendiente) {
       try { await restaurar(id,gen); }
-      catch { if (gen === revision) proximoIntento = Date.now() + reintento; }
+      catch (error) {
+        if (gen === revision) {
+          errorAlmacen = true;
+          evento("almacen-error",{etapa:"migracion",codigo:codigoSeguro(error)});
+          proximoIntento = Date.now() + reintento;
+        }
+      }
     }
-    if (gen === revision) { listo = true; actualizar(); await renovar(); }
+    if (gen === revision) { listo = true; dibujar(); await renovar(); }
   }
 
   async function abrirPanel() {
@@ -310,7 +429,7 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
     } catch {
       if (gen === revision) { mensaje = "No se pudieron consultar las preferencias. Comprueba tu conexión."; error = true; }
     }
-    if (gen === revision) { cargandoPreferencias = false; actualizar(); void renovar(); }
+    if (gen === revision) { cargandoPreferencias = false; dibujar(); void renovar(); }
   }
 
   async function operar(fn, exito) {
@@ -328,7 +447,7 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
         e.code === "functions/failed-precondition" ? "Vuelve a activar este dispositivo antes de probar." :
         e.code ? "No se pudo completar. Comprueba tu conexión y la configuración de avisos." : e.message;
     } finally {
-      if (gen === revision) { ocupado = false; actualizar(); }
+      if (gen === revision) { ocupado = false; dibujar(); }
     }
   }
 
@@ -340,29 +459,32 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
       confirmada = null;
       renovando = ocupado = false;
       try {
-        const baja = await retirar(id);
+        evento("baja-manual",{etapa:"almacen"});
+        const baja = await guardarBaja(id,gen);
         if (baja?.limpieza) await exclusivo(conservar => limpiar(baja,conservar));
         if (gen === revision) mensaje = "Avisos desactivados en este dispositivo.";
       } catch {
-        if (gen === revision) { mensaje = "No se pudo completar la baja del registro remoto."; error = true; }
-      } finally { if (gen === revision) actualizar(); }
+        if (gen === revision) { mensaje = "No se pudo confirmar la baja. La app volverá a comprobarla."; error = true; }
+      } finally { if (gen === revision) dibujar(); }
       return;
     }
     return operar(async (id,gen) => {
       // Mantiene la llamada al permiso dentro del gesto del usuario.
-      const esperada = intencion?.generacion;
-      const permiso = await Notification.requestPermission();
+      const lectura = almacen.leer();
+      const [permiso,previo] = await Promise.all([Notification.requestPermission(),lectura]);
+      const esperada = previo?.generacion;
       comprobar(id,gen);
       if (permiso !== "granted") throw new Error("No se concedió permiso para mostrar notificaciones.");
       const generacion = crypto.randomUUID();
       const actual = await almacen.cambiar(anterior => {
         comprobar(id,gen);
-        if (anterior?.generacion !== esperada || anterior?.habilitado) return anterior;
+        if (anterior?.generacion !== esperada || anterior?.uid === id && anterior.habilitado) return anterior;
         return {uid:id,id:anterior?.uid === id ? anterior.id : idDispositivo(),generacion,habilitado:true,entrega:false};
       });
       comprobar(id,gen);
       adoptar(actual);
       if (actual?.uid !== id || !actual.habilitado) return;
+      evento("activacion-manual",{etapa:"almacen"});
       canal?.postMessage("cambio");
       proximoIntento = 0;
     },"").then(() => renovar(true));
@@ -378,7 +500,7 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
   const prueba = () => operar(async (id,gen) => {
     const vinculo = await almacen.leer();
     comprobar(id,gen);
-    if (vinculo?.uid !== id || !vinculo.entrega || confirmada !== vinculo.generacion) throw new Error("Activa este dispositivo primero.");
+    if (permisoActual() !== "granted" || vinculo?.uid !== id || !vinculo.entrega || confirmada !== vinculo.generacion) throw new Error("Activa este dispositivo primero.");
     const {getFunctions,httpsCallable} = await import(SDK_FUNCTIONS);
     comprobar(id,gen);
     await httpsCallable(getFunctions(app(),regionAvisos),"probarNotificacion")({dispositivo:vinculo.id});
@@ -388,11 +510,12 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
     if (!claveVapid || !listo || cerrando || !compatible()) return;
     const id = sesion()?.uid, gen = revision;
     if (!id || id !== uid) return;
-    if (intencion?.habilitado && Notification.permission !== "granted") return dispositivo(false);
+    const permiso = observarPermiso();
+    if (permiso !== "granted") confirmada = null;
     if (forzar && intencion?.habilitado) {
       forzarRenovacion = true;
       confirmada = null;
-      actualizar();
+      dibujar();
     }
     if (ocupado || renovando) return;
     renovando = true;
@@ -401,15 +524,13 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
         if (Date.now() < proximoIntento) return;
         await restaurar(id,gen);
       }
-      const actual = await almacen.leer().catch(error => {
-        informar(gen,"almacen",codigoSeguro(error));
-        throw error;
-      });
+      let actual = await leerIntencion(gen);
       comprobar(id,gen);
-      adoptar(actual);
       if (actual?.uid !== id) return;
-      if (actual.habilitado && Notification.permission !== "granted") {
-        await dispositivo(false);
+      actual = await aplicarBaja(actual,gen);
+      if (!actual) return;
+      if (actual.habilitado && permiso !== "granted") {
+        await suspenderPermiso(actual,gen,permiso);
         return;
       }
       const ahora = Date.now();
@@ -421,11 +542,12 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
       if (!actual.habilitado && !actual.limpieza) return;
       if (!forzarRenovacion && confirmada && actual.comprobado + intervalo > ahora) return;
       confirmada = null;
-      actualizar();
+      dibujar();
       let ejecutado = false;
       informar(gen,"bloqueo","comprobando");
       await exclusivo(async conservar => {
         ejecutado = true;
+        evento("reintento",{etapa:actual.habilitado ? "firestore" : "almacen"});
         forzarRenovacion = false;
         if (actual.habilitado) await registrar(actual,gen,conservar);
         else await limpiar(actual,conservar);
@@ -440,17 +562,22 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
         if (diagnostico?.fase === "bloqueo") informar(gen,"bloqueo",codigoSeguro(error));
         confirmada = null;
         proximoIntento = Date.now() + demora;
+        evento("reintento-programado",{etapa:diagnostico?.fase,espera:Math.ceil(demora / 1000)});
         demora = Math.min(demora * 2,intervalo);
       }
-    } finally { if (gen === revision) { renovando = false; actualizar(); } }
+    } finally { if (gen === revision) { renovando = false; dibujar(); } }
   }
 
-  async function invalidarSesion(id,conservar = false) {
+  async function invalidarSesion(id,conservar = false,motivo = conservar ? "perfil-en-pausa" : "perfil-revocado") {
     if (!compatible() || !id) return;
     cerrando = true;
-    ++revision;
+    const gen = ++revision;
     confirmada = null;
-    const baja = await retirar(id,{conservar}).catch(() => null);
+    evento(motivo,{etapa:"sesion"});
+    const baja = await (conservar ? retirar(id,{conservar,gen}) : guardarBaja(id,gen)).catch(error => {
+      evento("almacen-error",{etapa:"almacen",codigo:codigoSeguro(error)});
+      return null;
+    });
     if (baja?.limpieza && navigator.onLine) {
       let temporizador;
       try {
@@ -468,6 +595,7 @@ export function crearNotificaciones({sesion,app,datos,actualizar,cargarMessaging
     return renovar();
   }
 
-  const cerrarSesion = () => invalidarSesion(uid);
-  return {estado,dispositivo,preferencia,prueba,cambiarSesion,abrirPanel,renovar,workerListo,cerrarSesion,invalidarSesion};
+  const cerrarSesion = () => invalidarSesion(uid,false,"sesion-cerrada");
+  return {estado,dispositivo,preferencia,prueba,cambiarSesion,abrirPanel,renovar,workerListo,cerrarSesion,invalidarSesion,
+    evento,historial:historial.leer};
 }

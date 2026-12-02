@@ -1,15 +1,15 @@
 # Estado actual de Pedidos Personalizados
 
-- Actualización del 29 de noviembre de 2026.
-- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial `main` v3.70.10 en `b5a66a3`, publicación de Pages confirmada. [PR #18](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/18).
-- Candidata `v3.70.11` en `fix/png-cu-izquierda-v3711`: c/u a la izquierda del precio unitario en el PNG, conservando subtotal y regla de cantidad >1. Separadores de talla gris medio (#9ca3af en modo claro y PNG, #6b7280 en modo oscuro), de 1 px. Pendiente de CI y aprobación; caché PWA `pedidos-v189`.
+- Actualización del 1 de diciembre de 2026.
+- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial `main` v3.70.11 en `149eb4356f64514308f050cf9b2256a5e539cdd1`.
+- Candidata `v3.70.12` en `codex/v3.70.12-intencion-avisos`. Caché PWA `pedidos-v190`. Pendiente de revisión y comprobación física.
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 - Versión de la entrega anterior `v3.70.6`, desde la base `v3.70.5`.
 - Diseño y publicación aprobados por el propietario, con publicación condicionada a CI en verde. [PR #14](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/14) · [Issue #13](https://github.com/kdnaskrlos/Pedidos-Personalizados/issues/13)
 
-## Incidencia de notificaciones en móvil (pendiente)
+## Incidencia de notificaciones en móvil
 
-En la prueba física de v3.70.7, el móvil se activó y el escritorio quedó pendiente. En Chromium se reprodujo el estado usando las versiones oficiales, el worker real y un rechazo simulado del SDK al borrar un token anterior. La versión `v3.70.8` incorporó diagnóstico local y recuperación con el mismo ID. En las pruebas físicas más recientes, el propietario confirmó que escritorio ya funciona correctamente. En móvil el interruptor se apaga solo; aún no se conoce el desencadenante. Pendiente investigar con diagnóstico local persistente, sin datos sensibles ni gastos de Firebase, preservando escritorio. No se toca el código push en v3.70.11. [Investigación](notificaciones-push.md)
+El propietario confirmó que escritorio funciona y que el interruptor móvil se apaga tras un tiempo en v3.70.11. Se reprodujeron tres rutas en la base: lectura temporal de permiso `default`, sesión aún no restaurada y rechazo de IndexedDB al recibir un mensaje de BroadcastChannel. La candidata conserva la intención, separa permiso y registro, y añade 100 eventos locales consultables y copiables. Sigue pendiente identificar el desencadenante en el teléfono y verificar FCM real. [Auditoría y protocolo](notificaciones-push.md#v37012--incidencia-del-interruptor-móvil)
 
 ## Auditoría de v3.70.7
 

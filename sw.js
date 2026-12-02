@@ -1,11 +1,23 @@
 // Permite instalar la app y abrirla al instante, con o sin internet.
 // La cola de pedidos usa IndexedDB y las lecturas guardadas usan la caché de Firebase.
 importScripts("./notificaciones-almacen.js");
-const CACHE = "pedidos-v189";
+const CACHE = "pedidos-v190";
 const LIBS = "libs-v1"; // Firebase y la fuente: archivos con versión fija, se guardan una vez
-const SHELL = ["./", "./index.html", "./config.js", "./pagos.mjs", "./calendario.mjs", "./notas.mjs", "./notificaciones.mjs", "./notificaciones-almacen.js", "./notificaciones-ui.mjs", "./push-config.mjs", "./pedido-export.mjs", "./tallas-resumen.mjs", "./heic.mjs", "./heic-worker.mjs", "./vendor/libheif-bundle.mjs", "./whatsapp.mjs", "./pedidos-sync.mjs", "./cola-local.mjs", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
+const SHELL = ["./", "./index.html", "./config.js", "./pagos.mjs", "./calendario.mjs", "./notas.mjs", "./notificaciones.mjs", "./notificaciones-almacen.js", "./notificaciones-historial.mjs", "./notificaciones-ui.mjs", "./push-config.mjs", "./pedido-export.mjs", "./tallas-resumen.mjs", "./heic.mjs", "./heic-worker.mjs", "./vendor/libheif-bundle.mjs", "./whatsapp.mjs", "./pedidos-sync.mjs", "./cola-local.mjs", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:"reload"})))).then(() => self.skipWaiting())); });
-self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== LIBS && k !== PUSH_CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", e => {
+  const activar = caches.keys().then(ks =>
+    Promise.all(ks.filter(k => k !== CACHE && k !== LIBS && k !== PUSH_CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim());
+  // También registra la primera actualización desde una página anterior a v3.70.12.
+  const historial = Promise.resolve().then(() => globalThis.almacenAvisos.agregarHistorial([{
+    ms:Date.now(),version:"v3.70.12",motivo:"worker-actualizado",etapa:"worker"
+  }])).catch(() => {});
+  let plazo;
+  const registrar = Promise.race([historial,new Promise(resolve => { plazo = setTimeout(resolve,500); })])
+    .finally(() => clearTimeout(plazo));
+  e.waitUntil(Promise.all([activar,registrar]));
+});
 self.addEventListener("fetch", e => {
   const r = e.request, u = new URL(r.url);
   if (r.method !== "GET") return;
@@ -31,6 +43,7 @@ self.addEventListener("fetch", e => {
 // sistema con la app abierta o cerrada. No se inicializa otro worker de FCM.
 const PUSH_CACHE = "pedidos-push-v1";
 const vinculoPush = new URL("./.pedidos-push/dispositivo",self.location).href;
+const bajaPush = new URL("./.pedidos-push/baja",self.location).href;
 const mostrando = new Set();
 const idPushValido = id => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
 self.addEventListener("push",e => {
@@ -42,10 +55,14 @@ self.addEventListener("push",e => {
       typeof datos.titulo !== "string" || typeof datos.cuerpo !== "string") return;
     const autorizado = async () => {
       try {
+        if (typeof Notification !== "undefined" && ["default","denied"].includes(Notification.permission)) return false;
+        const cache = await caches.open(PUSH_CACHE);
+        const baja = await (await cache.match(bajaPush))?.json();
+        if (baja?.uid === datos.uid) return false;
         const intencion = await globalThis.almacenAvisos.leer();
         if (intencion) return intencion.habilitado && intencion.entrega &&
           intencion.uid === datos.uid && intencion.id === datos.dispositivo;
-        const registro = await (await caches.open(PUSH_CACHE)).match(vinculoPush);
+        const registro = await cache.match(vinculoPush);
         const vinculo = await registro?.json();
         return datos.uid === vinculo?.uid && datos.dispositivo === vinculo?.id;
       } catch { return false; }

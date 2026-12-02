@@ -1,5 +1,10 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-01 · Candidata v3.70.12
+
+- Base oficial `149eb435`. Reproducidos tres fallos del interruptor al observar permisos temporales, restaurar una sesión sin cuenta y recibir una lectura fallida por BroadcastChannel.
+- La recuperación mantiene el ID y la baja manual. Ajustes y Mi cuenta incluyen historial local copiable sin información sensible. Caché `pedidos-v190`. La prueba física y la publicación quedan pendientes. [Auditoría](notificaciones-push.md)
+
 ## 2026-11-29 · Candidata v3.70.11
 
 - PNG: coloca «c/u» a la izquierda del precio unitario en el mismo renglón, ajustando el tamaño del importe al espacio disponible. Conserva el subtotal y la ocultación para una unidad. Separadores de talla de 1 px en gris (#9ca3af en modo claro y PNG, #6b7280 en modo oscuro). Regresión de posición, color y caché `pedidos-v189`. Base publicada v3.70.10 (`b5a66a3`).
