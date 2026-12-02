@@ -1,9 +1,8 @@
 # Estado actual de Pedidos Personalizados
 
 - Actualización del 2 de diciembre de 2026.
-- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial publicada **v3.70.17** en `fb09ddbabf75e5358692a9edd0f5056c95f09e0c`, caché `pedidos-v196`, verificada en GitHub Pages el 2 de diciembre de 2026. [Sitio](https://kdnaskrlos.github.io/Pedidos-Personalizados/)
-- Candidata **v3.70.18** en `codex/v3.70.18-miniaturas`, caché `pedidos-v197`. Recupera la carga directa de las miniaturas y su reutilización en una caché acotada. Pendiente de comprobación física y aprobación. [Auditoría y pruebas visuales](miniaturas-v3.70.18.md)
-- Las nuevas referencias completas conservan 1.200 px, WebP 72 %, JPEG 75 % y el objetivo aproximado de 150 kB. La candidata genera miniaturas de 240 px al 70 %.
+- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial publicada **v3.70.18** en `3141998e252679e46d2a378016e5a2cf7218b90b`, caché `pedidos-v197`. [GitHub Pages](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [Registro de v3.70.18](miniaturas-v3.70.18.md)
+- Candidata **restauración de v3.70.12** desde `1da18f0fba1e86aeb8965a539b3cc2e9a878efed`, en la rama `codex/restaurar-v3.70.12` y con caché `pedidos-v198`. El propietario decidió retirar los cambios funcionales posteriores y conservar el historial. La fusión y publicación quedan pendientes de autorización. [Alcance y validación](restauracion-v3.70.12.md)
 - En la comparación controlada, la reapertura fue entre 64 % y 75 % más rápida en PC y entre 65 % y 68 % en el perfil móvil. Las mediciones usan Chromium y datos ficticios. [Resultados completos](rendimiento-v3.70.13.md#mediciones)
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 
