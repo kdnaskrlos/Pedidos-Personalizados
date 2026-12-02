@@ -683,15 +683,21 @@ test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador 
       await contexto.setOffline(false);
       await tab.goto(url + "/actualizar");
       await tab.waitForFunction(() => navigator.serviceWorker.controller?.state === "activated");
+      await tab.evaluate(() => { window.workerAnterior = navigator.serviceWorker.controller; });
     }
     publicarWorker();
     for (const [tab,contexto] of instalaciones) {
-      await tab.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update().then(() => null));
+      await tab.evaluate(async () => {
+        const cambio = new Promise(resolve => navigator.serviceWorker.addEventListener("controllerchange",resolve,{once:true}));
+        await (await navigator.serviceWorker.getRegistration()).update();
+        if (navigator.serviceWorker.controller === window.workerAnterior) await cambio;
+      });
       await tab.waitForFunction(async () => {
         const claves = await caches.keys();
         const registro = await navigator.serviceWorker.getRegistration();
         return claves.includes("pedidos-v198") && !claves.includes("pedidos-v197") &&
-          !!navigator.serviceWorker.controller && registro.active?.state === "activated";
+          navigator.serviceWorker.controller === registro.active && registro.active?.state === "activated" &&
+          registro.active !== window.workerAnterior;
       });
       const html = await tab.evaluate(async () => (await (await caches.open("pedidos-v198")).match("/index.html")).text());
       assert.match(html,/const VERSION = "v3\.70\.12"/);

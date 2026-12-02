@@ -11,3 +11,5 @@ Al activar el worker, el navegador sustituye `pedidos-v197` por `pedidos-v198`. 
 ## Prueba de migración
 
 El escenario de navegador sirve los archivos de v3.70.18 desde el commit oficial, con la configuración sustituida por el proyecto local de emuladores `demo-pedidos-codex`. Inicia sesión en escritorio y Pixel 7 simulado, crea operaciones sin red y guarda un borrador con imagen. Instala el worker restaurado en el mismo origen, vuelve a desconectar y comprueba la versión y los datos locales antes de reconectar. Las pruebas restantes usan el cliente restaurado y datos ficticios.
+
+En Chromium de escritorio y Pixel 7 simulado, el cliente restaurado abrió sin red, mostró el borrador con su imagen y recuperó las operaciones pendientes. Al reconectar, el escenario comprobó el envío único de cada pedido, la numeración y el acceso al detalle con sus referencias. También se verificó la primera conversión HEIC offline después del cambio de worker. Queda pendiente la comprobación en dispositivos físicos antes de publicar.
