@@ -1,5 +1,13 @@
 # Estado actual de Pedidos Personalizados
 
+## Fase 1 de la auditoría · 3 de diciembre de 2026
+
+- Base funcional verificada en `origin/main`: **v3.70.19**, `6ff7ccd`. Candidata en `fix/auditoria-fase-1` para revisión. El número de versión y la caché PWA se mantienen.
+- Abrir WhatsApp o Recordar conserva el estado y las fechas del pedido. La confirmación explícita de aviso usa la cola de Firestore y Deshacer. Cancelar la recuperación conserva los datos y las imágenes del borrador. Descartarlo requiere confirmación. [Guía de uso](../GUIA.md#avisar-que-un-pedido-está-listo)
+- [Auditoría de referencia](https://github.com/kdnaskrlos/Pedidos-Personalizados/blob/audit/impeccable-v3.70.19/docs/auditoria-impeccable-v3.70.19/README.md) · [Validación de la fase 1](BITACORA.md#2026-12-03--fase-1-de-la-auditoría)
+
+## Antecedentes
+
 - Actualización del 2 de diciembre de 2026.
 - Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial publicada **v3.70.12** en `993c844f367ab74321b251d9542ba0e40720d415`, caché `pedidos-v198`. La restauración reemplazó el código funcional de v3.70.18 y conservó su historial. [GitHub Pages](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [Restauración](restauracion-v3.70.12.md)
 - Candidata **v3.70.19** en `codex/v3.70.19-aviso-manual`, pendiente de revisión y autorización de publicación. Añade el aviso manual a **¡Pedido listo!** y al detalle. El seguimiento sobrevive al cierre completo en el mismo perfil del navegador. Reabrir y Entregado esperan la resolución de la escritura y el pedido pasa a **Sin retirar** cuando Firestore confirma la escritura. La instalación actualiza el HTML en el mismo espacio de caché `pedidos-v198`. [Flujo de aviso](../GUIA.md#avisar-que-un-pedido-está-listo) · [Bitácora](BITACORA.md)
