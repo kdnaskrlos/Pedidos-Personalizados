@@ -83,15 +83,19 @@ Firebase → **Authentication → Configuración → Dominios autorizados → Ag
 
 Al pulsar **Marcar pedido listo**, la ventana **¡Pedido listo!** ofrece tres opciones.
 
-- **Avisar por WhatsApp** abre el mensaje habitual para el cliente.
+- **Avisar por WhatsApp** abre el mensaje habitual para el cliente. El pedido sigue en **Por avisar al cliente** hasta que registres el aviso.
 - **Más tarde** deja el pedido en **Avisos → Por avisar al cliente**.
-- **Marcar como avisado** sirve para registrar un aviso que ya diste por otro medio. También está en el detalle del pedido mientras el aviso esté pendiente.
+- **Marcar como avisado** registra un aviso después de haberlo enviado por WhatsApp o por otro medio. También está en el detalle y en **Por avisar al cliente**.
 
-Al confirmar el registro, el pedido conserva el estado **Listo**, aparece en **Sin retirar** y puedes pulsar **Deshacer** durante unos segundos. En el detalle quedan disponibles **Recordar** y **Entregado**.
+Al confirmar el registro, el pedido conserva el estado **Listo**, aparece en **Sin retirar** y puedes pulsar **Deshacer** durante unos segundos. En el detalle quedan disponibles **Recordar** y **Entregado**. **Recordar** abre la plantilla de retiro y conserva la fecha del último aviso registrado.
 
 Puedes cerrar la ventana y seguir trabajando mientras se guarda el aviso. Si la espera se prolonga, verás **Aviso pendiente** y el pedido seguirá en **Por avisar**. Puedes cerrar por completo la app y volver a abrirla en el mismo perfil del navegador. El aviso sigue pendiente hasta que Firestore confirme la escritura al recuperar la conexión. Mientras tanto, **Reabrir** y **Entregado** quedan deshabilitados para ese pedido. Podrás volver a intentarlo si se rechaza la escritura.
 
 En el detalle de un pedido listo y pendiente de aviso, las acciones se distribuyen en tres filas. **Descargar** está disponible en escritorio y la papelera requiere permiso de eliminación y confirmación.
+
+## Retomar un pedido en preparación
+
+Al abrir **Nuevo pedido** con un borrador guardado, elige **Continuar borrador** para recuperar los datos y las imágenes. **Cancelar** cierra la ventana y conserva el borrador. **Descartar borrador** lo elimina después de que confirmes la acción.
 
 ---
 

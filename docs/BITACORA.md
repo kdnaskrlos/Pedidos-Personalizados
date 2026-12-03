@@ -1,5 +1,12 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-03 · Fase 1 de la auditoría
+
+- Base de desarrollo `6ff7ccd` de `origin/main` con versión **v3.70.19**. Candidata en `fix/auditoria-fase-1` para revisión.
+- WhatsApp abre las plantillas habituales. El aviso se registra con **Marcar como avisado**, también desde la fila de Avisos. **Recordar** conserva las fechas existentes.
+- La recuperación ofrece **Continuar borrador**, **Cancelar** y **Descartar borrador**. Cancelar conserva los datos y las imágenes. El descarte exige confirmación.
+- Pasaron 54 pruebas unitarias y 18 de Firestore en emuladores. Se ampliaron los recorridos de Chromium de aviso manual y reapertura offline para verificar ambas correcciones. [Guía de uso](../GUIA.md#avisar-que-un-pedido-está-listo)
+
 ## 2026-12-02 · Candidata v3.70.19
 
 - Base publicada v3.70.12 restaurada en `993c844`. La ventana **¡Pedido listo!** queda más compacta y permite abrir WhatsApp, aplazar el aviso o registrarlo manualmente.

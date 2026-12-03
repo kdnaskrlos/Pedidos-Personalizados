@@ -707,10 +707,29 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
       await tab.goto(url + "/?actualizacion=37019");
       await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.19");
     }
-    await cel.locator('[data-act="nuevo"]:visible').first().click();
-    await cel.locator("#dok").click();
+    const nuevoPedido = cel.locator('[data-act="nuevo"]:visible').first();
+    const recuperacion = cel.locator(".ov").filter({has:cel.getByRole("heading",{name:"¿Continuar pedido?"})});
+    await nuevoPedido.click();
+    await recuperacion.getByRole("button",{name:"Cancelar",exact:true}).click();
+    await oculto(recuperacion);
+    await nuevoPedido.click();
+    await recuperacion.getByRole("button",{name:"Descartar borrador",exact:true}).click();
+    const confirmarDescarte = cel.locator(".ov").filter({has:cel.getByRole("heading",{name:"¿Descartar borrador?"})});
+    await confirmarDescarte.getByRole("button",{name:"Cancelar",exact:true}).click();
+    await oculto(confirmarDescarte);
+    await recuperacion.getByRole("button",{name:"Continuar borrador",exact:true}).click();
     await visible(cel.locator('#imgs img[src^="data:image/"]').first());
     assert.equal(await cel.locator("#in-nota").inputValue(),"Nota Borrador de v3.70.12");
+    await cel.reload();
+    await nuevoPedido.click();
+    await recuperacion.getByRole("button",{name:"Descartar borrador",exact:true}).click();
+    await confirmarDescarte.getByRole("button",{name:"Descartar borrador",exact:true}).click();
+    await oculto(confirmarDescarte);
+    await oculto(recuperacion);
+    assert.equal(await cel.evaluate(() => Object.keys(localStorage).some(k => k.startsWith("cs-borrador-"))),false);
+    // La cuenta de equipo solo ve Sublimación. Descartar inicia un formulario vacío.
+    await visible(cel.locator("#in-nombre"));
+    assert.equal(await cel.locator("#in-nombre").inputValue(),"");
     await cel.locator("[data-cerrar]:visible").first().click();
     await cel.locator("#okc").click();
     await oculto(cel.locator("#save"));
@@ -1421,9 +1440,44 @@ test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada,
     const [chat] = await Promise.all([escritorio.waitForEvent("page"),enlace.click()]);
     await chat.waitForURL(destino);
     await chat.close();
-    await visible(pc.getByRole("button",{name:"Deshacer",exact:true}));
-    await oculto(popup);
+    await visible(popup);
+    assert.equal((await datos(idWA)).avisado,false);
+    await popup.getByRole("button",{name:"Más tarde",exact:true}).click();
+    await pc.locator('[data-view="avisos"]:visible').first().click();
+    const filaWA = pc.locator(`.arow[data-open="${idWA}"]`);
+    await visible(filaWA.locator("[data-avisar]"));
+    await filaWA.locator(".atx").click();
+    const detalleWA = pc.locator(".pdmd");
+    const waDetalle = detalleWA.getByRole("link",{name:"Avisar por WhatsApp"});
+    await visible(waDetalle);
+    // También se conserva el flujo de copiar y abrir chat de los mensajes largos.
+    await waDetalle.evaluate(link => { link.dataset.waTexto = "Mensaje de prueba ".repeat(120); });
+    await waDetalle.click();
+    const copia = pc.locator(".ov").filter({has:pc.getByRole("heading",{name:"Mensaje de WhatsApp"})});
+    const [chatCopia] = await Promise.all([escritorio.waitForEvent("page"),copia.getByRole("link",{name:"Abrir chat"}).click()]);
+    await chatCopia.waitForURL(destino);
+    await chatCopia.close();
+    assert.equal((await datos(idWA)).avisado,false);
+    const cerrarCopia = copia.getByRole("button",{name:"Cancelar",exact:true});
+    if (await cerrarCopia.isVisible()) await cerrarCopia.click();
+    await detalleWA.getByRole("button",{name:"Marcar como avisado"}).click();
+    await oculto(detalleWA);
+    const avisoGuardado = pc.locator(".toast.undo").filter({has:pc.getByText("Avisado",{exact:true})});
+    await visible(avisoGuardado.getByRole("button",{name:"Deshacer",exact:true}));
     await comprobarAvisado(idWA);
+    await filtrar(pc,"retirar");
+    await tarjeta(pc,temaWA).click();
+    const recordar = detalleWA.getByRole("link",{name:"Recordar",exact:true});
+    const destinoRecordar = await recordar.getAttribute("href");
+    await simularWhatsApp(escritorio,destinoRecordar);
+    const antesRecordar = await datos(idWA);
+    const [chatRecordar] = await Promise.all([escritorio.waitForEvent("page"),recordar.click()]);
+    await chatRecordar.waitForURL(destinoRecordar);
+    await chatRecordar.close();
+    await visible(detalleWA);
+    const despuesRecordar = await datos(idWA);
+    for (const campo of ["avisadoEn","recordadoEn","posponerHasta"])
+      assert.equal(despuesRecordar[campo],antesRecordar[campo],campo);
   } finally {
     await movil?.close();
     await rm(perfil,{recursive:true,force:true});
