@@ -4566,9 +4566,8 @@ function openDetail(id){
     </div>
     <div class="mf dfoot${porAvisar ? " dfoot-por-avisar" : ""}">
       <div class="drow2">
-        ${pr.eliminar && porAvisar ? botonEliminarPedido() : ""}
+        ${pr.eliminar ? botonEliminarPedido() : ""}
         ${est !== "pendiente" ? `<button class="btn" id="d-reab">${I("undo")}Reabrir</button>` : ""}
-        ${pr.eliminar && !porAvisar ? botonEliminarPedido() : ""}
         <button class="btn" id="d-edit">${I("edit")}Editar</button>
         <button class="btn" id="d-download" type="button">${I("download")}<span>Descargar</span></button>
       </div>
