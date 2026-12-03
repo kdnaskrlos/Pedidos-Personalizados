@@ -1,0 +1,945 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedidos Personalizados · Comparativa visual</title>
+<style>
+:root{color-scheme:light dark;--fondo:#f4f4f3;--panel:#fff;--texto:#1e1e1c;--suave:#51514b;--linea:#d7d6d1;--acento:#923812;--seleccion:#fff0e7}
+@media(prefers-color-scheme:dark){:root{--fondo:#161616;--panel:#20201f;--texto:#f3f1ed;--suave:#c0bdb7;--linea:#494842;--acento:#ffb08c;--seleccion:#3a261c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--texto);font:1rem/1.55 system-ui,sans-serif}
+main{max-width:110rem;margin:auto;padding:clamp(1rem, 3vw, 3.25rem)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(2rem,4vw,3.55rem);line-height:1.04;letter-spacing:-.04em}
+h2{font-size:clamp(1.35rem,2.4vw,2rem);line-height:1.2;letter-spacing:-.02em}
+h3{font-size:1rem;margin:0 0 .45rem}
+p+p{margin-top:.65rem}
+a{color:var(--acento);text-underline-offset:.2em}
+a:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acento);outline-offset:3px}
+.salto{position:absolute;inset:.5rem auto auto .5rem;transform:translateY(-200%);background:var(--panel);padding:.5rem 1rem}
+.salto:focus{transform:none}
+header p{max-width:73ch;margin-top:1rem;color:var(--suave)}
+.datos{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:1rem}
+.datos span{border:1px solid var(--linea);border-radius:1rem;padding:.2rem .65rem;background:var(--panel);font-size:.875rem}
+details,.resumen,.caso,.muestra,.control{margin-block:1.1rem;background:var(--panel);border:1px solid var(--linea);border-radius:.85rem;padding:clamp(.85rem,2vw,1.5rem)}
+summary{cursor:pointer;font-weight:650}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:.35rem 1rem;margin-top:.85rem}
+.control{display:flex;align-items:center;gap:.65rem 1rem;flex-wrap:wrap}
+.control label{font-weight:650}
+select{font:inherit;background:var(--panel);color:var(--texto);border:1px solid var(--linea);border-radius:.4rem;padding:.45rem}
+#estado{color:var(--suave);font-size:.875rem}
+.observacion{margin:.55rem 0 1.15rem;color:var(--suave);max-width:95ch}
+.escenario+.escenario{margin-top:1.5rem}
+.pareja{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(.45rem,1.35vw,1.25rem)}
+[data-profile^="movil-"] .pareja{grid-template-columns:repeat(2,minmax(0,390px))}
+figure{margin:0;min-width:0}
+figcaption{display:flex;align-items:baseline;gap:.3rem .6rem;flex-wrap:wrap;font-size:.875rem;padding:.35rem 0}
+figcaption span{color:var(--suave);font-size:.8rem;white-space:nowrap}
+@media(max-width:600px){figcaption{display:grid;align-content:end;grid-template-rows:minmax(2.6em,auto) auto}}
+figure a{display:block;border:1px solid var(--linea);background:var(--fondo);border-radius:.4rem;overflow:hidden}
+figure img{display:block;width:100%;height:auto}
+figure p{color:var(--suave);font-size:clamp(.8rem,1.3vw,.95rem);padding-top:.55rem}
+.muestra p{margin:.7rem 0}
+.tabla{overflow:auto;margin-top:.8rem}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{padding:.5rem .65rem;border-bottom:1px solid var(--linea);text-align:left;white-space:nowrap}
+thead th{background:var(--fondo)}
+li+li{margin-top:.35rem}
+code{overflow-wrap:anywhere}
+:target{outline:2px solid var(--acento);outline-offset:3px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<a class="salto" href="#comparaciones">Saltar a las comparaciones</a>
+<main>
+<header>
+<h1>Pedidos Personalizados<br>Antes y después</h1>
+<p>Comparativa visual de la aplicación oficial v3.70.19 y el prototipo. Las capturas son de Chromium. Abre cualquiera para verla a tamaño original.</p>
+<div class="datos"><span>23 comparaciones</span><span>172 capturas originales</span><span>19 pedidos ficticios</span><span>Claro y oscuro</span></div>
+</header>
+<section class="resumen" aria-labelledby="lectura">
+<h2 id="lectura">Qué cambia en la operación</h2>
+<ul>
+<li>Resumen conserva los recuentos y añade una lista de entregas prioritarias. Las entregas próximas y los cambios del equipo pasan a Seguimiento.</li>
+<li>«Vencidos» pasa de abrir una sección de Avisos a activar un filtro en Pedidos. Avisos sigue reuniendo las colas con acciones de seguimiento.</li>
+<li>Cancelar la recuperación del borrador conserva la nota y la imagen en el prototipo. Descartarlo requiere otra decisión.</li>
+<li>Al abrir el selector de tipo con Enter y pulsar Tab, el foco llega a «Avisos» en la interfaz oficial y a «Personalizado» en el prototipo.</li>
+</ul>
+</section>
+<details open>
+<summary>Índice de comparaciones</summary>
+<nav aria-label="Comparaciones"><a href="#comparacion-1">Resumen, jerarquía e indicadores</a><a href="#comparacion-2">Navegación inferior móvil</a><a href="#comparacion-3">Pedidos vencidos desde Resumen</a><a href="#comparacion-4">Organización de Avisos</a><a href="#comparacion-5">Fechas, estados y contadores en Avisos</a><a href="#comparacion-6">Listados de pedidos y filtros</a><a href="#comparacion-7">Búsqueda del mismo pedido</a><a href="#comparacion-8">Botones y acciones del pedido</a><a href="#comparacion-9">Ventanas emergentes y acción destructiva</a><a href="#comparacion-10">Creación de pedidos · Elección del tipo</a><a href="#comparacion-11">Accesibilidad y gestión del foco</a><a href="#comparacion-12">Creación de pedidos · 1. Cliente</a><a href="#comparacion-13">Validación · Nombre obligatorio</a><a href="#comparacion-14">Ventanas emergentes · Selector de prendas</a><a href="#comparacion-15">Creación de pedidos · 2. Prendas</a><a href="#comparacion-16">Fechas · Selector de entrega</a><a href="#comparacion-17">Validación · Abono mayor que el total</a><a href="#comparacion-18">Creación de pedidos · 3. Fecha y pagos</a><a href="#comparacion-19">Creación de pedidos · 4. Extras</a><a href="#comparacion-20">Recuperación de borradores · Primera apertura</a><a href="#comparacion-21">Recuperación de borradores · Pulsar Cancelar</a><a href="#comparacion-22">Recuperación de borradores · Volver a Nuevo pedido</a><a href="#comparacion-23">Recuperación de borradores · Confirmación de descarte</a><a href="#teclado">Resultados de accesibilidad</a><a href="#metodo">Método y datos</a></nav>
+</details>
+<div class="control" id="comparaciones">
+<label for="perfil">Tamaño y tema</label>
+<select id="perfil">
+<option value="desktop-light">Escritorio · Claro</option><option value="desktop-dark">Escritorio · Oscuro</option>
+<option value="movil-light">Móvil · Claro</option><option value="movil-dark">Móvil · Oscuro</option>
+<option value="todos">Mostrar los cuatro escenarios</option>
+</select>
+<span id="estado" aria-live="polite"></span>
+</div>
+<section class="caso" id="comparacion-1" >
+      <h2>Resumen, jerarquía e indicadores</h2>
+      <p class="observacion">Coinciden 11 en producción, 3 vencidos, 2 por avisar y 4 sin retirar. También coinciden 4 entregas próximas y 3 cambios.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Resumen, jerarquía e indicadores. Escritorio · Claro. El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho."><img src="capturas/desktop-light-antes-01-resumen.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Resumen, jerarquía e indicadores. Escritorio · Claro. El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho."></a>
+      <p>El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Resumen, jerarquía e indicadores. Escritorio · Claro. «Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo»."><img src="capturas/desktop-light-despues-01-resumen.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Resumen, jerarquía e indicadores. Escritorio · Claro. «Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo»."></a>
+      <p>«Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo».</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Resumen, jerarquía e indicadores. Escritorio · Oscuro. El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho."><img src="capturas/desktop-dark-antes-01-resumen.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Resumen, jerarquía e indicadores. Escritorio · Oscuro. El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho."></a>
+      <p>El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Resumen, jerarquía e indicadores. Escritorio · Oscuro. «Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo»."><img src="capturas/desktop-dark-despues-01-resumen.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Resumen, jerarquía e indicadores. Escritorio · Oscuro. «Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo»."></a>
+      <p>«Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo».</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Resumen, jerarquía e indicadores. Móvil · Claro. El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho."><img src="capturas/movil-light-antes-01-resumen.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Resumen, jerarquía e indicadores. Móvil · Claro. El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho."></a>
+      <p>El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Resumen, jerarquía e indicadores. Móvil · Claro. «Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo»."><img src="capturas/movil-light-despues-01-resumen.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Resumen, jerarquía e indicadores. Móvil · Claro. «Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo»."></a>
+      <p>«Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo».</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Resumen, jerarquía e indicadores. Móvil · Oscuro. El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho."><img src="capturas/movil-dark-antes-01-resumen.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Resumen, jerarquía e indicadores. Móvil · Oscuro. El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho."></a>
+      <p>El saludo abre la pantalla. Bajo el anuncio aparecen seis indicadores de color y un botón de creación de avisos a todo el ancho.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Resumen, jerarquía e indicadores. Móvil · Oscuro. «Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo»."><img src="capturas/movil-dark-despues-01-resumen.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Resumen, jerarquía e indicadores. Móvil · Oscuro. «Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo»."></a>
+      <p>«Resumen» encabeza la pantalla con «Nuevo pedido» a la derecha en escritorio. Cuatro indicadores preceden a «Entregas prioritarias» y «Seguimiento». Este último contiene «Entregas próximas» y «Cambios del equipo».</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-2" data-solo-movil>
+      <h2>Navegación inferior móvil</h2>
+      <p class="observacion">La barra es navegación de primer nivel. La comparación se muestra en 390 × 844.</p>
+      <div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Navegación inferior móvil. Móvil · Claro. La barra inferior contiene Resumen, Pedidos, «+», Avisos y Admin. El «+» verde abre Nuevo pedido y Avisos muestra 11."><img src="capturas/movil-light-antes-01-resumen.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Navegación inferior móvil. Móvil · Claro. La barra inferior contiene Resumen, Pedidos, «+», Avisos y Admin. El «+» verde abre Nuevo pedido y Avisos muestra 11."></a>
+      <p>La barra inferior contiene Resumen, Pedidos, «+», Avisos y Admin. El «+» verde abre Nuevo pedido y Avisos muestra 11.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Navegación inferior móvil. Móvil · Claro. Se mantiene la acción central con el «+» naranja y la insignia de 11. El encabezado móvil incorpora el acceso a Agenda y los controles de tema y simulación."><img src="capturas/movil-light-despues-01-resumen.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Navegación inferior móvil. Móvil · Claro. Se mantiene la acción central con el «+» naranja y la insignia de 11. El encabezado móvil incorpora el acceso a Agenda y los controles de tema y simulación."></a>
+      <p>Se mantiene la acción central con el «+» naranja y la insignia de 11. El encabezado móvil incorpora el acceso a Agenda y los controles de tema y simulación.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Navegación inferior móvil. Móvil · Oscuro. La barra inferior contiene Resumen, Pedidos, «+», Avisos y Admin. El «+» verde abre Nuevo pedido y Avisos muestra 11."><img src="capturas/movil-dark-antes-01-resumen.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Navegación inferior móvil. Móvil · Oscuro. La barra inferior contiene Resumen, Pedidos, «+», Avisos y Admin. El «+» verde abre Nuevo pedido y Avisos muestra 11."></a>
+      <p>La barra inferior contiene Resumen, Pedidos, «+», Avisos y Admin. El «+» verde abre Nuevo pedido y Avisos muestra 11.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-01-resumen.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Navegación inferior móvil. Móvil · Oscuro. Se mantiene la acción central con el «+» naranja y la insignia de 11. El encabezado móvil incorpora el acceso a Agenda y los controles de tema y simulación."><img src="capturas/movil-dark-despues-01-resumen.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Navegación inferior móvil. Móvil · Oscuro. Se mantiene la acción central con el «+» naranja y la insignia de 11. El encabezado móvil incorpora el acceso a Agenda y los controles de tema y simulación."></a>
+      <p>Se mantiene la acción central con el «+» naranja y la insignia de 11. El encabezado móvil incorpora el acceso a Agenda y los controles de tema y simulación.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-3" >
+      <h2>Pedidos vencidos desde Resumen</h2>
+      <p class="observacion">El indicador inicial muestra 3 en ambas versiones. Las capturas son de dos destinos distintos que se alcanzan con la misma acción.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-02-vencidos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Pedidos vencidos desde Resumen. Escritorio · Claro. Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas»."><img src="capturas/desktop-light-antes-02-vencidos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Pedidos vencidos desde Resumen. Escritorio · Claro. Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas»."></a>
+      <p>Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-02-vencidos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Pedidos vencidos desde Resumen. Escritorio · Claro. La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido."><img src="capturas/desktop-light-despues-02-vencidos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Pedidos vencidos desde Resumen. Escritorio · Claro. La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido."></a>
+      <p>La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-02-vencidos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Pedidos vencidos desde Resumen. Escritorio · Oscuro. Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas»."><img src="capturas/desktop-dark-antes-02-vencidos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Pedidos vencidos desde Resumen. Escritorio · Oscuro. Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas»."></a>
+      <p>Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-02-vencidos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Pedidos vencidos desde Resumen. Escritorio · Oscuro. La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido."><img src="capturas/desktop-dark-despues-02-vencidos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Pedidos vencidos desde Resumen. Escritorio · Oscuro. La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido."></a>
+      <p>La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-02-vencidos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Pedidos vencidos desde Resumen. Móvil · Claro. Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas»."><img src="capturas/movil-light-antes-02-vencidos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Pedidos vencidos desde Resumen. Móvil · Claro. Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas»."></a>
+      <p>Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-02-vencidos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Pedidos vencidos desde Resumen. Móvil · Claro. La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido."><img src="capturas/movil-light-despues-02-vencidos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Pedidos vencidos desde Resumen. Móvil · Claro. La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido."></a>
+      <p>La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-02-vencidos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Pedidos vencidos desde Resumen. Móvil · Oscuro. Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas»."><img src="capturas/movil-dark-antes-02-vencidos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Pedidos vencidos desde Resumen. Móvil · Oscuro. Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas»."></a>
+      <p>Pulsar «Vencidos» abre Avisos y desplaza la vista hasta «Entregas vencidas».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-02-vencidos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Pedidos vencidos desde Resumen. Móvil · Oscuro. La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido."><img src="capturas/movil-dark-despues-02-vencidos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Pedidos vencidos desde Resumen. Móvil · Oscuro. La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido."></a>
+      <p>La misma acción abre Pedidos con «Vencidos» seleccionado. Los resultados se organizan por categoría de pedido.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-4" >
+      <h2>Organización de Avisos</h2>
+      <p class="observacion">La navegación da acceso al conjunto de colas, mientras que el indicador de vencidos del prototipo abre un listado filtrado.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-03-avisos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Organización de Avisos. Escritorio · Claro. Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas."><img src="capturas/desktop-light-antes-03-avisos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Organización de Avisos. Escritorio · Claro. Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas."></a>
+      <p>Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-03-avisos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Organización de Avisos. Escritorio · Claro. Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño."><img src="capturas/desktop-light-despues-03-avisos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Organización de Avisos. Escritorio · Claro. Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño."></a>
+      <p>Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-03-avisos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Organización de Avisos. Escritorio · Oscuro. Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas."><img src="capturas/desktop-dark-antes-03-avisos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Organización de Avisos. Escritorio · Oscuro. Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas."></a>
+      <p>Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-03-avisos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Organización de Avisos. Escritorio · Oscuro. Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño."><img src="capturas/desktop-dark-despues-03-avisos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Organización de Avisos. Escritorio · Oscuro. Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño."></a>
+      <p>Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-03-avisos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Organización de Avisos. Móvil · Claro. Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas."><img src="capturas/movil-light-antes-03-avisos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Organización de Avisos. Móvil · Claro. Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas."></a>
+      <p>Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-03-avisos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Organización de Avisos. Móvil · Claro. Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño."><img src="capturas/movil-light-despues-03-avisos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Organización de Avisos. Móvil · Claro. Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño."></a>
+      <p>Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-03-avisos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Organización de Avisos. Móvil · Oscuro. Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas."><img src="capturas/movil-dark-antes-03-avisos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Organización de Avisos. Móvil · Oscuro. Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas."></a>
+      <p>Los encabezados de grupos en mayúsculas y sus colores distinguen las colas. En las tarjetas aparecen acciones operativas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-03-avisos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Organización de Avisos. Móvil · Oscuro. Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño."><img src="capturas/movil-dark-despues-03-avisos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Organización de Avisos. Móvil · Oscuro. Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño."></a>
+      <p>Se añade el encabezado «Avisos» y se conservan los grupos con sus contadores. Las filas de «Por avisar al cliente» añaden la categoría junto al diseño.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-5" >
+      <h2>Fechas, estados y contadores en Avisos</h2>
+      <p class="observacion">La fecha de referencia es el 3 de diciembre de 2026 a las 12:30 en Caracas. Así se conservan las mismas diferencias de días.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-04-avisos-vencidos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Fechas, estados y contadores en Avisos. Escritorio · Claro. Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles."><img src="capturas/desktop-light-antes-04-avisos-vencidos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Fechas, estados y contadores en Avisos. Escritorio · Claro. Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles."></a>
+      <p>Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-04-avisos-vencidos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Fechas, estados y contadores en Avisos. Escritorio · Claro. El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos."><img src="capturas/desktop-light-despues-04-avisos-vencidos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Fechas, estados y contadores en Avisos. Escritorio · Claro. El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos."></a>
+      <p>El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-04-avisos-vencidos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Fechas, estados y contadores en Avisos. Escritorio · Oscuro. Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles."><img src="capturas/desktop-dark-antes-04-avisos-vencidos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Fechas, estados y contadores en Avisos. Escritorio · Oscuro. Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles."></a>
+      <p>Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-04-avisos-vencidos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Fechas, estados y contadores en Avisos. Escritorio · Oscuro. El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos."><img src="capturas/desktop-dark-despues-04-avisos-vencidos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Fechas, estados y contadores en Avisos. Escritorio · Oscuro. El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos."></a>
+      <p>El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-04-avisos-vencidos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Fechas, estados y contadores en Avisos. Móvil · Claro. Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles."><img src="capturas/movil-light-antes-04-avisos-vencidos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Fechas, estados y contadores en Avisos. Móvil · Claro. Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles."></a>
+      <p>Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-04-avisos-vencidos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Fechas, estados y contadores en Avisos. Móvil · Claro. El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos."><img src="capturas/movil-light-despues-04-avisos-vencidos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Fechas, estados y contadores en Avisos. Móvil · Claro. El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos."></a>
+      <p>El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-04-avisos-vencidos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Fechas, estados y contadores en Avisos. Móvil · Oscuro. Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles."><img src="capturas/movil-dark-antes-04-avisos-vencidos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Fechas, estados y contadores en Avisos. Móvil · Oscuro. Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles."></a>
+      <p>Al desplazar a «Entregas vencidas», el encabezado del grupo muestra 3. Las tarjetas llevan el contexto de la fecha y las acciones disponibles.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-04-avisos-vencidos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Fechas, estados y contadores en Avisos. Móvil · Oscuro. El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos."><img src="capturas/movil-dark-despues-04-avisos-vencidos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Fechas, estados y contadores en Avisos. Móvil · Oscuro. El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos."></a>
+      <p>El grupo mantiene 3 y ajusta la jerarquía de encabezado, tarjeta y acciones al lenguaje visual de Avisos.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-6" >
+      <h2>Listados de pedidos y filtros</h2>
+      <p class="observacion">En ambos casos se seleccionó «Pendientes». Los 19 representan el conjunto completo; el filtro reduce los pedidos que se muestran.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-05-listado.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Listados de pedidos y filtros. Escritorio · Claro. En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo."><img src="capturas/desktop-light-antes-05-listado.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Listados de pedidos y filtros. Escritorio · Claro. En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo."></a>
+      <p>En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-05-listado.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Listados de pedidos y filtros. Escritorio · Claro. El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos»."><img src="capturas/desktop-light-despues-05-listado.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Listados de pedidos y filtros. Escritorio · Claro. El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos»."></a>
+      <p>El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos».</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-05-listado.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Listados de pedidos y filtros. Escritorio · Oscuro. En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo."><img src="capturas/desktop-dark-antes-05-listado.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Listados de pedidos y filtros. Escritorio · Oscuro. En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo."></a>
+      <p>En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-05-listado.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Listados de pedidos y filtros. Escritorio · Oscuro. El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos»."><img src="capturas/desktop-dark-despues-05-listado.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Listados de pedidos y filtros. Escritorio · Oscuro. El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos»."></a>
+      <p>El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos».</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-05-listado.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Listados de pedidos y filtros. Móvil · Claro. En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo."><img src="capturas/movil-light-antes-05-listado.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Listados de pedidos y filtros. Móvil · Claro. En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo."></a>
+      <p>En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-05-listado.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Listados de pedidos y filtros. Móvil · Claro. El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos»."><img src="capturas/movil-light-despues-05-listado.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Listados de pedidos y filtros. Móvil · Claro. El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos»."></a>
+      <p>El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos».</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-05-listado.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Listados de pedidos y filtros. Móvil · Oscuro. En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo."><img src="capturas/movil-dark-antes-05-listado.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Listados de pedidos y filtros. Móvil · Oscuro. En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo."></a>
+      <p>En escritorio, Personalizado y Sublimación completa se disponen en columnas simultáneas. La barra agrupa los estados del flujo.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-05-listado.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Listados de pedidos y filtros. Móvil · Oscuro. El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos»."><img src="capturas/movil-dark-despues-05-listado.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Listados de pedidos y filtros. Móvil · Oscuro. El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos»."></a>
+      <p>El título incluye 19 pedidos. Se mantienen las dos columnas en escritorio, ahora con filas de pedido, entrega y estado. Se añaden los filtros «Todos», «Vencidos» y «Listos».</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-7" >
+      <h2>Búsqueda del mismo pedido</h2>
+      <p class="observacion">Referencia común en las siguientes capturas: P-0001, «Logo Panadería El Trigal».</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-06-busqueda.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Búsqueda del mismo pedido. Escritorio · Claro. Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado."><img src="capturas/desktop-light-antes-06-busqueda.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Búsqueda del mismo pedido. Escritorio · Claro. Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado."></a>
+      <p>Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-06-busqueda.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Búsqueda del mismo pedido. Escritorio · Claro. El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda."><img src="capturas/desktop-light-despues-06-busqueda.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Búsqueda del mismo pedido. Escritorio · Claro. El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda."></a>
+      <p>El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-06-busqueda.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Búsqueda del mismo pedido. Escritorio · Oscuro. Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado."><img src="capturas/desktop-dark-antes-06-busqueda.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Búsqueda del mismo pedido. Escritorio · Oscuro. Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado."></a>
+      <p>Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-06-busqueda.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Búsqueda del mismo pedido. Escritorio · Oscuro. El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda."><img src="capturas/desktop-dark-despues-06-busqueda.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Búsqueda del mismo pedido. Escritorio · Oscuro. El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda."></a>
+      <p>El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-06-busqueda.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Búsqueda del mismo pedido. Móvil · Claro. Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado."><img src="capturas/movil-light-antes-06-busqueda.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Búsqueda del mismo pedido. Móvil · Claro. Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado."></a>
+      <p>Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-06-busqueda.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Búsqueda del mismo pedido. Móvil · Claro. El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda."><img src="capturas/movil-light-despues-06-busqueda.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Búsqueda del mismo pedido. Móvil · Claro. El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda."></a>
+      <p>El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-06-busqueda.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Búsqueda del mismo pedido. Móvil · Oscuro. Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado."><img src="capturas/movil-dark-antes-06-busqueda.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Búsqueda del mismo pedido. Móvil · Oscuro. Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado."></a>
+      <p>Buscar «P-0001» devuelve el pedido de la panadería en la lista de Personalizado.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-06-busqueda.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Búsqueda del mismo pedido. Móvil · Oscuro. El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda."><img src="capturas/movil-dark-despues-06-busqueda.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Búsqueda del mismo pedido. Móvil · Oscuro. El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda."></a>
+      <p>El mismo código devuelve el mismo pedido con la disposición de filas y el control para limpiar la búsqueda.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-8" >
+      <h2>Botones y acciones del pedido</h2>
+      <p class="observacion">Se abrió el mismo pedido desde la búsqueda.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-07-detalle.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Botones y acciones del pedido. Escritorio · Claro. En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar."><img src="capturas/desktop-light-antes-07-detalle.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Botones y acciones del pedido. Escritorio · Claro. En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar."></a>
+      <p>En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-07-detalle.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Botones y acciones del pedido. Escritorio · Claro. Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción»."><img src="capturas/desktop-light-despues-07-detalle.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Botones y acciones del pedido. Escritorio · Claro. Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción»."></a>
+      <p>Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción».</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-07-detalle.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Botones y acciones del pedido. Escritorio · Oscuro. En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar."><img src="capturas/desktop-dark-antes-07-detalle.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Botones y acciones del pedido. Escritorio · Oscuro. En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar."></a>
+      <p>En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-07-detalle.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Botones y acciones del pedido. Escritorio · Oscuro. Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción»."><img src="capturas/desktop-dark-despues-07-detalle.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Botones y acciones del pedido. Escritorio · Oscuro. Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción»."></a>
+      <p>Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción».</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-07-detalle.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Botones y acciones del pedido. Móvil · Claro. En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar."><img src="capturas/movil-light-antes-07-detalle.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Botones y acciones del pedido. Móvil · Claro. En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar."></a>
+      <p>En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-07-detalle.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Botones y acciones del pedido. Móvil · Claro. Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción»."><img src="capturas/movil-light-despues-07-detalle.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Botones y acciones del pedido. Móvil · Claro. Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción»."></a>
+      <p>Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción».</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-07-detalle.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Botones y acciones del pedido. Móvil · Oscuro. En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar."><img src="capturas/movil-dark-antes-07-detalle.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Botones y acciones del pedido. Móvil · Oscuro. En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar."></a>
+      <p>En el pie del detalle, «Marcar pedido listo» ocupa una franja verde. Encima aparecen Eliminar, Editar y Descargar.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-07-detalle.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Botones y acciones del pedido. Móvil · Oscuro. Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción»."><img src="capturas/movil-dark-despues-07-detalle.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Botones y acciones del pedido. Móvil · Oscuro. Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción»."></a>
+      <p>Se conserva la disposición del pie, pero «Marcar pedido listo» pasa a un botón de fondo neutro. El naranja aparece en la identificación del estado «En producción».</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-9" >
+      <h2>Ventanas emergentes y acción destructiva</h2>
+      <p class="observacion">Se canceló en ambas versiones. La prueba conservó el pedido.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-08-confirmacion.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Ventanas emergentes y acción destructiva. Escritorio · Claro. Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar."><img src="capturas/desktop-light-antes-08-confirmacion.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Ventanas emergentes y acción destructiva. Escritorio · Claro. Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar."></a>
+      <p>Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-08-confirmacion.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Ventanas emergentes y acción destructiva. Escritorio · Claro. La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual."><img src="capturas/desktop-light-despues-08-confirmacion.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Ventanas emergentes y acción destructiva. Escritorio · Claro. La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual."></a>
+      <p>La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-08-confirmacion.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Ventanas emergentes y acción destructiva. Escritorio · Oscuro. Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar."><img src="capturas/desktop-dark-antes-08-confirmacion.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Ventanas emergentes y acción destructiva. Escritorio · Oscuro. Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar."></a>
+      <p>Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-08-confirmacion.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Ventanas emergentes y acción destructiva. Escritorio · Oscuro. La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual."><img src="capturas/desktop-dark-despues-08-confirmacion.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Ventanas emergentes y acción destructiva. Escritorio · Oscuro. La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual."></a>
+      <p>La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-08-confirmacion.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Ventanas emergentes y acción destructiva. Móvil · Claro. Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar."><img src="capturas/movil-light-antes-08-confirmacion.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Ventanas emergentes y acción destructiva. Móvil · Claro. Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar."></a>
+      <p>Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-08-confirmacion.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Ventanas emergentes y acción destructiva. Móvil · Claro. La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual."><img src="capturas/movil-light-despues-08-confirmacion.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Ventanas emergentes y acción destructiva. Móvil · Claro. La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual."></a>
+      <p>La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-08-confirmacion.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Ventanas emergentes y acción destructiva. Móvil · Oscuro. Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar."><img src="capturas/movil-dark-antes-08-confirmacion.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Ventanas emergentes y acción destructiva. Móvil · Oscuro. Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar."></a>
+      <p>Borrar P-0001 abre «¿Eliminar el pedido P-0001?» con las opciones de cancelar y eliminar.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-08-confirmacion.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Ventanas emergentes y acción destructiva. Móvil · Oscuro. La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual."><img src="capturas/movil-dark-despues-08-confirmacion.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Ventanas emergentes y acción destructiva. Móvil · Oscuro. La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual."></a>
+      <p>La confirmación conserva el identificador y las dos decisiones. La superficie, los botones y el fondo siguen el nuevo sistema visual.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-10" >
+      <h2>Creación de pedidos · Elección del tipo</h2>
+      <p class="observacion">Se abrió «Nuevo pedido» con Enter. El alta que sigue usa Sublimación completa.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-09-tipo.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · Elección del tipo. Escritorio · Claro. Dos áreas de gran tamaño separan Personalizado y Sublimación completa."><img src="capturas/desktop-light-antes-09-tipo.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · Elección del tipo. Escritorio · Claro. Dos áreas de gran tamaño separan Personalizado y Sublimación completa."></a>
+      <p>Dos áreas de gran tamaño separan Personalizado y Sublimación completa.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-09-tipo.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · Elección del tipo. Escritorio · Claro. Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo."><img src="capturas/desktop-light-despues-09-tipo.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · Elección del tipo. Escritorio · Claro. Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo."></a>
+      <p>Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-09-tipo.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · Elección del tipo. Escritorio · Oscuro. Dos áreas de gran tamaño separan Personalizado y Sublimación completa."><img src="capturas/desktop-dark-antes-09-tipo.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · Elección del tipo. Escritorio · Oscuro. Dos áreas de gran tamaño separan Personalizado y Sublimación completa."></a>
+      <p>Dos áreas de gran tamaño separan Personalizado y Sublimación completa.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-09-tipo.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · Elección del tipo. Escritorio · Oscuro. Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo."><img src="capturas/desktop-dark-despues-09-tipo.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · Elección del tipo. Escritorio · Oscuro. Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo."></a>
+      <p>Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-09-tipo.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · Elección del tipo. Móvil · Claro. Dos áreas de gran tamaño separan Personalizado y Sublimación completa."><img src="capturas/movil-light-antes-09-tipo.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · Elección del tipo. Móvil · Claro. Dos áreas de gran tamaño separan Personalizado y Sublimación completa."></a>
+      <p>Dos áreas de gran tamaño separan Personalizado y Sublimación completa.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-09-tipo.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · Elección del tipo. Móvil · Claro. Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo."><img src="capturas/movil-light-despues-09-tipo.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · Elección del tipo. Móvil · Claro. Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo."></a>
+      <p>Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-09-tipo.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · Elección del tipo. Móvil · Oscuro. Dos áreas de gran tamaño separan Personalizado y Sublimación completa."><img src="capturas/movil-dark-antes-09-tipo.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · Elección del tipo. Móvil · Oscuro. Dos áreas de gran tamaño separan Personalizado y Sublimación completa."></a>
+      <p>Dos áreas de gran tamaño separan Personalizado y Sublimación completa.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-09-tipo.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · Elección del tipo. Móvil · Oscuro. Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo."><img src="capturas/movil-dark-despues-09-tipo.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · Elección del tipo. Móvil · Oscuro. Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo."></a>
+      <p>Un diálogo con opciones y descripciones explica qué trabajo corresponde a cada tipo.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-11" >
+      <h2>Accesibilidad y gestión del foco</h2>
+      <p class="observacion">La tabla de teclado al pie identifica el control enfocado de cada captura. Es una prueba localizada de teclado y semántica.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-10-tipo-tab.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Accesibilidad y gestión del foco. Escritorio · Claro. El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector."><img src="capturas/desktop-light-antes-10-tipo-tab.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Accesibilidad y gestión del foco. Escritorio · Claro. El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector."></a>
+      <p>El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-10-tipo-tab.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Accesibilidad y gestión del foco. Escritorio · Claro. El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada."><img src="capturas/desktop-light-despues-10-tipo-tab.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Accesibilidad y gestión del foco. Escritorio · Claro. El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada."></a>
+      <p>El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-10-tipo-tab.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Accesibilidad y gestión del foco. Escritorio · Oscuro. El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector."><img src="capturas/desktop-dark-antes-10-tipo-tab.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Accesibilidad y gestión del foco. Escritorio · Oscuro. El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector."></a>
+      <p>El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-10-tipo-tab.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Accesibilidad y gestión del foco. Escritorio · Oscuro. El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada."><img src="capturas/desktop-dark-despues-10-tipo-tab.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Accesibilidad y gestión del foco. Escritorio · Oscuro. El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada."></a>
+      <p>El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-10-tipo-tab.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Accesibilidad y gestión del foco. Móvil · Claro. El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector."><img src="capturas/movil-light-antes-10-tipo-tab.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Accesibilidad y gestión del foco. Móvil · Claro. El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector."></a>
+      <p>El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-10-tipo-tab.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Accesibilidad y gestión del foco. Móvil · Claro. El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada."><img src="capturas/movil-light-despues-10-tipo-tab.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Accesibilidad y gestión del foco. Móvil · Claro. El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada."></a>
+      <p>El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-10-tipo-tab.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Accesibilidad y gestión del foco. Móvil · Oscuro. El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector."><img src="capturas/movil-dark-antes-10-tipo-tab.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Accesibilidad y gestión del foco. Móvil · Oscuro. El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector."></a>
+      <p>El control enfocado queda fuera del selector tras pulsar Tab. El lector del DOM no identifica un elemento con role=&quot;dialog&quot; para ese selector.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-10-tipo-tab.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Accesibilidad y gestión del foco. Móvil · Oscuro. El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada."><img src="capturas/movil-dark-despues-10-tipo-tab.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Accesibilidad y gestión del foco. Móvil · Oscuro. El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada."></a>
+      <p>El foco permanece dentro del selector y el DOM expone un diálogo con nombre. El indicador de foco se puede localizar en la opción enfocada.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-12" >
+      <h2>Creación de pedidos · 1. Cliente</h2>
+      <p class="observacion">La captura se tomó antes de rellenar los campos.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-11-cliente.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 1. Cliente. Escritorio · Claro. El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas."><img src="capturas/desktop-light-antes-11-cliente.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 1. Cliente. Escritorio · Claro. El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas."></a>
+      <p>El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-11-cliente.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 1. Cliente. Escritorio · Claro. El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios."><img src="capturas/desktop-light-despues-11-cliente.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 1. Cliente. Escritorio · Claro. El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios."></a>
+      <p>El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-11-cliente.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 1. Cliente. Escritorio · Oscuro. El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas."><img src="capturas/desktop-dark-antes-11-cliente.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 1. Cliente. Escritorio · Oscuro. El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas."></a>
+      <p>El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-11-cliente.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 1. Cliente. Escritorio · Oscuro. El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios."><img src="capturas/desktop-dark-despues-11-cliente.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 1. Cliente. Escritorio · Oscuro. El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios."></a>
+      <p>El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-11-cliente.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 1. Cliente. Móvil · Claro. El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas."><img src="capturas/movil-light-antes-11-cliente.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 1. Cliente. Móvil · Claro. El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas."></a>
+      <p>El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-11-cliente.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 1. Cliente. Móvil · Claro. El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios."><img src="capturas/movil-light-despues-11-cliente.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 1. Cliente. Móvil · Claro. El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios."></a>
+      <p>El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-11-cliente.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 1. Cliente. Móvil · Oscuro. El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas."><img src="capturas/movil-dark-antes-11-cliente.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 1. Cliente. Móvil · Oscuro. El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas."></a>
+      <p>El primer paso pide los datos de cliente y el nombre del diseño dentro de un formulario por etapas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-11-cliente.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 1. Cliente. Móvil · Oscuro. El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios."><img src="capturas/movil-dark-despues-11-cliente.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 1. Cliente. Móvil · Oscuro. El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios."></a>
+      <p>El formulario conserva los campos y pasos, con bloques de datos y un tratamiento neutro para los controles secundarios.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-13" >
+      <h2>Validación · Nombre obligatorio</h2>
+      <p class="observacion">La entrada, la acción y el mensaje de validación son los mismos.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-12-error-cliente.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Validación · Nombre obligatorio. Escritorio · Claro. Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre»."><img src="capturas/desktop-light-antes-12-error-cliente.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Validación · Nombre obligatorio. Escritorio · Claro. Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre»."></a>
+      <p>Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-12-error-cliente.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Validación · Nombre obligatorio. Escritorio · Claro. La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error."><img src="capturas/desktop-light-despues-12-error-cliente.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Validación · Nombre obligatorio. Escritorio · Claro. La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error."></a>
+      <p>La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-12-error-cliente.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Validación · Nombre obligatorio. Escritorio · Oscuro. Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre»."><img src="capturas/desktop-dark-antes-12-error-cliente.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Validación · Nombre obligatorio. Escritorio · Oscuro. Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre»."></a>
+      <p>Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-12-error-cliente.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Validación · Nombre obligatorio. Escritorio · Oscuro. La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error."><img src="capturas/desktop-dark-despues-12-error-cliente.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Validación · Nombre obligatorio. Escritorio · Oscuro. La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error."></a>
+      <p>La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-12-error-cliente.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Validación · Nombre obligatorio. Móvil · Claro. Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre»."><img src="capturas/movil-light-antes-12-error-cliente.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Validación · Nombre obligatorio. Móvil · Claro. Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre»."></a>
+      <p>Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-12-error-cliente.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Validación · Nombre obligatorio. Móvil · Claro. La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error."><img src="capturas/movil-light-despues-12-error-cliente.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Validación · Nombre obligatorio. Móvil · Claro. La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error."></a>
+      <p>La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-12-error-cliente.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Validación · Nombre obligatorio. Móvil · Oscuro. Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre»."><img src="capturas/movil-dark-antes-12-error-cliente.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Validación · Nombre obligatorio. Móvil · Oscuro. Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre»."></a>
+      <p>Al pulsar «Siguiente» con el nombre vacío se detiene el avance y aparece «Falta el nombre».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-12-error-cliente.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Validación · Nombre obligatorio. Móvil · Oscuro. La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error."><img src="capturas/movil-dark-despues-12-error-cliente.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Validación · Nombre obligatorio. Móvil · Oscuro. La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error."></a>
+      <p>La misma omisión muestra el aviso y mantiene el primer paso abierto. Compara el énfasis del campo y del texto de error.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-14" >
+      <h2>Ventanas emergentes · Selector de prendas</h2>
+      <p class="observacion">La selección que se aplica en ambas versiones es la primera prenda del catálogo.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-13-selector.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Ventanas emergentes · Selector de prendas. Escritorio · Claro. Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas."><img src="capturas/desktop-light-antes-13-selector.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Ventanas emergentes · Selector de prendas. Escritorio · Claro. Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas."></a>
+      <p>Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-13-selector.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Ventanas emergentes · Selector de prendas. Escritorio · Claro. Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo."><img src="capturas/desktop-light-despues-13-selector.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Ventanas emergentes · Selector de prendas. Escritorio · Claro. Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo."></a>
+      <p>Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-13-selector.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Ventanas emergentes · Selector de prendas. Escritorio · Oscuro. Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas."><img src="capturas/desktop-dark-antes-13-selector.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Ventanas emergentes · Selector de prendas. Escritorio · Oscuro. Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas."></a>
+      <p>Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-13-selector.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Ventanas emergentes · Selector de prendas. Escritorio · Oscuro. Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo."><img src="capturas/desktop-dark-despues-13-selector.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Ventanas emergentes · Selector de prendas. Escritorio · Oscuro. Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo."></a>
+      <p>Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-13-selector.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Ventanas emergentes · Selector de prendas. Móvil · Claro. Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas."><img src="capturas/movil-light-antes-13-selector.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Ventanas emergentes · Selector de prendas. Móvil · Claro. Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas."></a>
+      <p>Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-13-selector.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Ventanas emergentes · Selector de prendas. Móvil · Claro. Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo."><img src="capturas/movil-light-despues-13-selector.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Ventanas emergentes · Selector de prendas. Móvil · Claro. Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo."></a>
+      <p>Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-13-selector.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Ventanas emergentes · Selector de prendas. Móvil · Oscuro. Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas."><img src="capturas/movil-dark-antes-13-selector.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Ventanas emergentes · Selector de prendas. Móvil · Oscuro. Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas."></a>
+      <p>Pulsar el campo «Prenda» abre el catálogo de opciones sobre el paso de prendas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-13-selector.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Ventanas emergentes · Selector de prendas. Móvil · Oscuro. Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo."><img src="capturas/movil-dark-despues-13-selector.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Ventanas emergentes · Selector de prendas. Móvil · Oscuro. Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo."></a>
+      <p>Se abre el mismo catálogo con el tratamiento de superficies y selección del prototipo.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-15" >
+      <h2>Creación de pedidos · 2. Prendas</h2>
+      <p class="observacion">Se seleccionó talla 2XL y cantidad 3 en ambas versiones.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-14-prendas.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 2. Prendas. Escritorio · Claro. Los controles de la configuración se agrupan por prenda dentro del segundo paso."><img src="capturas/desktop-light-antes-14-prendas.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 2. Prendas. Escritorio · Claro. Los controles de la configuración se agrupan por prenda dentro del segundo paso."></a>
+      <p>Los controles de la configuración se agrupan por prenda dentro del segundo paso.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-14-prendas.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 2. Prendas. Escritorio · Claro. Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis."><img src="capturas/desktop-light-despues-14-prendas.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 2. Prendas. Escritorio · Claro. Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis."></a>
+      <p>Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-14-prendas.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 2. Prendas. Escritorio · Oscuro. Los controles de la configuración se agrupan por prenda dentro del segundo paso."><img src="capturas/desktop-dark-antes-14-prendas.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 2. Prendas. Escritorio · Oscuro. Los controles de la configuración se agrupan por prenda dentro del segundo paso."></a>
+      <p>Los controles de la configuración se agrupan por prenda dentro del segundo paso.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-14-prendas.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 2. Prendas. Escritorio · Oscuro. Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis."><img src="capturas/desktop-dark-despues-14-prendas.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 2. Prendas. Escritorio · Oscuro. Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis."></a>
+      <p>Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-14-prendas.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 2. Prendas. Móvil · Claro. Los controles de la configuración se agrupan por prenda dentro del segundo paso."><img src="capturas/movil-light-antes-14-prendas.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 2. Prendas. Móvil · Claro. Los controles de la configuración se agrupan por prenda dentro del segundo paso."></a>
+      <p>Los controles de la configuración se agrupan por prenda dentro del segundo paso.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-14-prendas.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 2. Prendas. Móvil · Claro. Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis."><img src="capturas/movil-light-despues-14-prendas.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 2. Prendas. Móvil · Claro. Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis."></a>
+      <p>Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-14-prendas.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 2. Prendas. Móvil · Oscuro. Los controles de la configuración se agrupan por prenda dentro del segundo paso."><img src="capturas/movil-dark-antes-14-prendas.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 2. Prendas. Móvil · Oscuro. Los controles de la configuración se agrupan por prenda dentro del segundo paso."></a>
+      <p>Los controles de la configuración se agrupan por prenda dentro del segundo paso.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-14-prendas.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 2. Prendas. Móvil · Oscuro. Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis."><img src="capturas/movil-dark-despues-14-prendas.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 2. Prendas. Móvil · Oscuro. Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis."></a>
+      <p>Los mismos datos y decisiones se presentan con superficies más neutras y acciones diferenciadas por énfasis.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-16" >
+      <h2>Fechas · Selector de entrega</h2>
+      <p class="observacion">Se confirmó el 4 de diciembre de 2026 en ambas versiones.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-15-calendario.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Fechas · Selector de entrega. Escritorio · Claro. El calendario permite revisar los días y elegir el atajo «Mañana»."><img src="capturas/desktop-light-antes-15-calendario.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Fechas · Selector de entrega. Escritorio · Claro. El calendario permite revisar los días y elegir el atajo «Mañana»."></a>
+      <p>El calendario permite revisar los días y elegir el atajo «Mañana».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-15-calendario.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Fechas · Selector de entrega. Escritorio · Claro. El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado."><img src="capturas/desktop-light-despues-15-calendario.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Fechas · Selector de entrega. Escritorio · Claro. El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado."></a>
+      <p>El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-15-calendario.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Fechas · Selector de entrega. Escritorio · Oscuro. El calendario permite revisar los días y elegir el atajo «Mañana»."><img src="capturas/desktop-dark-antes-15-calendario.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Fechas · Selector de entrega. Escritorio · Oscuro. El calendario permite revisar los días y elegir el atajo «Mañana»."></a>
+      <p>El calendario permite revisar los días y elegir el atajo «Mañana».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-15-calendario.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Fechas · Selector de entrega. Escritorio · Oscuro. El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado."><img src="capturas/desktop-dark-despues-15-calendario.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Fechas · Selector de entrega. Escritorio · Oscuro. El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado."></a>
+      <p>El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-15-calendario.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Fechas · Selector de entrega. Móvil · Claro. El calendario permite revisar los días y elegir el atajo «Mañana»."><img src="capturas/movil-light-antes-15-calendario.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Fechas · Selector de entrega. Móvil · Claro. El calendario permite revisar los días y elegir el atajo «Mañana»."></a>
+      <p>El calendario permite revisar los días y elegir el atajo «Mañana».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-15-calendario.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Fechas · Selector de entrega. Móvil · Claro. El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado."><img src="capturas/movil-light-despues-15-calendario.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Fechas · Selector de entrega. Móvil · Claro. El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado."></a>
+      <p>El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-15-calendario.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Fechas · Selector de entrega. Móvil · Oscuro. El calendario permite revisar los días y elegir el atajo «Mañana»."><img src="capturas/movil-dark-antes-15-calendario.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Fechas · Selector de entrega. Móvil · Oscuro. El calendario permite revisar los días y elegir el atajo «Mañana»."></a>
+      <p>El calendario permite revisar los días y elegir el atajo «Mañana».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-15-calendario.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Fechas · Selector de entrega. Móvil · Oscuro. El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado."><img src="capturas/movil-dark-despues-15-calendario.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Fechas · Selector de entrega. Móvil · Oscuro. El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado."></a>
+      <p>El calendario conserva el mismo mes, días y accesos rápidos, integrados en el formulario rediseñado.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-17" >
+      <h2>Validación · Abono mayor que el total</h2>
+      <p class="observacion">«El abono no puede ser mayor que el total» se verificó en ambas pantallas.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-16-error-abono.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Validación · Abono mayor que el total. Escritorio · Claro. Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago."><img src="capturas/desktop-light-antes-16-error-abono.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Validación · Abono mayor que el total. Escritorio · Claro. Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago."></a>
+      <p>Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-16-error-abono.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Validación · Abono mayor que el total. Escritorio · Claro. El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono."><img src="capturas/desktop-light-despues-16-error-abono.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Validación · Abono mayor que el total. Escritorio · Claro. El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono."></a>
+      <p>El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-16-error-abono.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Validación · Abono mayor que el total. Escritorio · Oscuro. Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago."><img src="capturas/desktop-dark-antes-16-error-abono.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Validación · Abono mayor que el total. Escritorio · Oscuro. Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago."></a>
+      <p>Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-16-error-abono.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Validación · Abono mayor que el total. Escritorio · Oscuro. El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono."><img src="capturas/desktop-dark-despues-16-error-abono.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Validación · Abono mayor que el total. Escritorio · Oscuro. El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono."></a>
+      <p>El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-16-error-abono.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Validación · Abono mayor que el total. Móvil · Claro. Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago."><img src="capturas/movil-light-antes-16-error-abono.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Validación · Abono mayor que el total. Móvil · Claro. Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago."></a>
+      <p>Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-16-error-abono.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Validación · Abono mayor que el total. Móvil · Claro. El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono."><img src="capturas/movil-light-despues-16-error-abono.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Validación · Abono mayor que el total. Móvil · Claro. El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono."></a>
+      <p>El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-16-error-abono.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Validación · Abono mayor que el total. Móvil · Oscuro. Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago."><img src="capturas/movil-dark-antes-16-error-abono.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Validación · Abono mayor que el total. Móvil · Oscuro. Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago."></a>
+      <p>Ingresar un abono de USD 50 sobre un total de USD 37,50 muestra el error en el paso de fecha y pago.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-16-error-abono.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Validación · Abono mayor que el total. Móvil · Oscuro. El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono."><img src="capturas/movil-dark-despues-16-error-abono.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Validación · Abono mayor que el total. Móvil · Oscuro. El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono."></a>
+      <p>El prototipo conserva la validación y muestra el mensaje en relación con el campo de abono.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-18" >
+      <h2>Creación de pedidos · 3. Fecha y pagos</h2>
+      <p class="observacion">Misma fecha de entrega, 3 × USD 12,50, abono de USD 7,50 y saldo de USD 30,00.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-17-fecha-pagos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 3. Fecha y pagos. Escritorio · Claro. Fecha, moneda, precios y abono se configuran en el mismo paso."><img src="capturas/desktop-light-antes-17-fecha-pagos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 3. Fecha y pagos. Escritorio · Claro. Fecha, moneda, precios y abono se configuran en el mismo paso."></a>
+      <p>Fecha, moneda, precios y abono se configuran en el mismo paso.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-17-fecha-pagos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 3. Fecha y pagos. Escritorio · Claro. Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado."><img src="capturas/desktop-light-despues-17-fecha-pagos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 3. Fecha y pagos. Escritorio · Claro. Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado."></a>
+      <p>Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-17-fecha-pagos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 3. Fecha y pagos. Escritorio · Oscuro. Fecha, moneda, precios y abono se configuran en el mismo paso."><img src="capturas/desktop-dark-antes-17-fecha-pagos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 3. Fecha y pagos. Escritorio · Oscuro. Fecha, moneda, precios y abono se configuran en el mismo paso."></a>
+      <p>Fecha, moneda, precios y abono se configuran en el mismo paso.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-17-fecha-pagos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 3. Fecha y pagos. Escritorio · Oscuro. Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado."><img src="capturas/desktop-dark-despues-17-fecha-pagos.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 3. Fecha y pagos. Escritorio · Oscuro. Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado."></a>
+      <p>Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-17-fecha-pagos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 3. Fecha y pagos. Móvil · Claro. Fecha, moneda, precios y abono se configuran en el mismo paso."><img src="capturas/movil-light-antes-17-fecha-pagos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 3. Fecha y pagos. Móvil · Claro. Fecha, moneda, precios y abono se configuran en el mismo paso."></a>
+      <p>Fecha, moneda, precios y abono se configuran en el mismo paso.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-17-fecha-pagos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 3. Fecha y pagos. Móvil · Claro. Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado."><img src="capturas/movil-light-despues-17-fecha-pagos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 3. Fecha y pagos. Móvil · Claro. Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado."></a>
+      <p>Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-17-fecha-pagos.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 3. Fecha y pagos. Móvil · Oscuro. Fecha, moneda, precios y abono se configuran en el mismo paso."><img src="capturas/movil-dark-antes-17-fecha-pagos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 3. Fecha y pagos. Móvil · Oscuro. Fecha, moneda, precios y abono se configuran en el mismo paso."></a>
+      <p>Fecha, moneda, precios y abono se configuran en el mismo paso.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-17-fecha-pagos.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 3. Fecha y pagos. Móvil · Oscuro. Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado."><img src="capturas/movil-dark-despues-17-fecha-pagos.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 3. Fecha y pagos. Móvil · Oscuro. Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado."></a>
+      <p>Se mantienen los controles y el cálculo de saldo dentro del formulario rediseñado.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-19" >
+      <h2>Creación de pedidos · 4. Extras</h2>
+      <p class="observacion">En ambas sesiones se escribió «Entrega ficticia en el taller» y se adjuntó el mismo archivo HEIC de prueba.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-18-extras.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 4. Extras. Escritorio · Claro. El último paso permite añadir observaciones y referencias fotográficas."><img src="capturas/desktop-light-antes-18-extras.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 4. Extras. Escritorio · Claro. El último paso permite añadir observaciones y referencias fotográficas."></a>
+      <p>El último paso permite añadir observaciones y referencias fotográficas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-18-extras.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 4. Extras. Escritorio · Claro. Notas, carga y miniatura siguen disponibles dentro de la nueva presentación."><img src="capturas/desktop-light-despues-18-extras.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 4. Extras. Escritorio · Claro. Notas, carga y miniatura siguen disponibles dentro de la nueva presentación."></a>
+      <p>Notas, carga y miniatura siguen disponibles dentro de la nueva presentación.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-18-extras.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 4. Extras. Escritorio · Oscuro. El último paso permite añadir observaciones y referencias fotográficas."><img src="capturas/desktop-dark-antes-18-extras.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 4. Extras. Escritorio · Oscuro. El último paso permite añadir observaciones y referencias fotográficas."></a>
+      <p>El último paso permite añadir observaciones y referencias fotográficas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-18-extras.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 4. Extras. Escritorio · Oscuro. Notas, carga y miniatura siguen disponibles dentro de la nueva presentación."><img src="capturas/desktop-dark-despues-18-extras.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 4. Extras. Escritorio · Oscuro. Notas, carga y miniatura siguen disponibles dentro de la nueva presentación."></a>
+      <p>Notas, carga y miniatura siguen disponibles dentro de la nueva presentación.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-18-extras.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 4. Extras. Móvil · Claro. El último paso permite añadir observaciones y referencias fotográficas."><img src="capturas/movil-light-antes-18-extras.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 4. Extras. Móvil · Claro. El último paso permite añadir observaciones y referencias fotográficas."></a>
+      <p>El último paso permite añadir observaciones y referencias fotográficas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-18-extras.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 4. Extras. Móvil · Claro. Notas, carga y miniatura siguen disponibles dentro de la nueva presentación."><img src="capturas/movil-light-despues-18-extras.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 4. Extras. Móvil · Claro. Notas, carga y miniatura siguen disponibles dentro de la nueva presentación."></a>
+      <p>Notas, carga y miniatura siguen disponibles dentro de la nueva presentación.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-18-extras.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Creación de pedidos · 4. Extras. Móvil · Oscuro. El último paso permite añadir observaciones y referencias fotográficas."><img src="capturas/movil-dark-antes-18-extras.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Creación de pedidos · 4. Extras. Móvil · Oscuro. El último paso permite añadir observaciones y referencias fotográficas."></a>
+      <p>El último paso permite añadir observaciones y referencias fotográficas.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-18-extras.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Creación de pedidos · 4. Extras. Móvil · Oscuro. Notas, carga y miniatura siguen disponibles dentro de la nueva presentación."><img src="capturas/movil-dark-despues-18-extras.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Creación de pedidos · 4. Extras. Móvil · Oscuro. Notas, carga y miniatura siguen disponibles dentro de la nueva presentación."></a>
+      <p>Notas, carga y miniatura siguen disponibles dentro de la nueva presentación.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-20" >
+      <h2>Recuperación de borradores · Primera apertura</h2>
+      <p class="observacion">El borrador se creó con el mismo formulario, nota e imagen. Después se recargó la página y se pulsó «Nuevo pedido».</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-19-borrador.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Primera apertura. Escritorio · Claro. La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar»."><img src="capturas/desktop-light-antes-19-borrador.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Primera apertura. Escritorio · Claro. La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar»."></a>
+      <p>La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-19-borrador.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Primera apertura. Escritorio · Claro. La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador»."><img src="capturas/desktop-light-despues-19-borrador.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Primera apertura. Escritorio · Claro. La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador»."></a>
+      <p>La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador».</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-19-borrador.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Primera apertura. Escritorio · Oscuro. La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar»."><img src="capturas/desktop-dark-antes-19-borrador.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Primera apertura. Escritorio · Oscuro. La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar»."></a>
+      <p>La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-19-borrador.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Primera apertura. Escritorio · Oscuro. La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador»."><img src="capturas/desktop-dark-despues-19-borrador.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Primera apertura. Escritorio · Oscuro. La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador»."></a>
+      <p>La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador».</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-19-borrador.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Primera apertura. Móvil · Claro. La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar»."><img src="capturas/movil-light-antes-19-borrador.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Primera apertura. Móvil · Claro. La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar»."></a>
+      <p>La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-19-borrador.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Primera apertura. Móvil · Claro. La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador»."><img src="capturas/movil-light-despues-19-borrador.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Primera apertura. Móvil · Claro. La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador»."></a>
+      <p>La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador».</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-19-borrador.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Primera apertura. Móvil · Oscuro. La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar»."><img src="capturas/movil-dark-antes-19-borrador.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Primera apertura. Móvil · Oscuro. La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar»."></a>
+      <p>La ventana presenta el cliente y el diseño, con «Cancelar» y «Continuar».</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-19-borrador.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Primera apertura. Móvil · Oscuro. La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador»."><img src="capturas/movil-dark-despues-19-borrador.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Primera apertura. Móvil · Oscuro. La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador»."></a>
+      <p>La ventana distingue «Cancelar», «Descartar borrador» y «Continuar borrador».</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-21" >
+      <h2>Recuperación de borradores · Pulsar Cancelar</h2>
+      <p class="observacion">Se pulsó exactamente la misma etiqueta. La siguiente pareja verifica si el borrador sobrevivió.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Pulsar Cancelar. Escritorio · Claro. Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido."><img src="capturas/desktop-light-antes-20-borrador-cancelar.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Pulsar Cancelar. Escritorio · Claro. Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido."></a>
+      <p>Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Pulsar Cancelar. Escritorio · Claro. Cancelar cierra la ventana y devuelve al usuario a Resumen."><img src="capturas/desktop-light-despues-20-borrador-cancelar.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Pulsar Cancelar. Escritorio · Claro. Cancelar cierra la ventana y devuelve al usuario a Resumen."></a>
+      <p>Cancelar cierra la ventana y devuelve al usuario a Resumen.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Pulsar Cancelar. Escritorio · Oscuro. Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido."><img src="capturas/desktop-dark-antes-20-borrador-cancelar.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Pulsar Cancelar. Escritorio · Oscuro. Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido."></a>
+      <p>Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Pulsar Cancelar. Escritorio · Oscuro. Cancelar cierra la ventana y devuelve al usuario a Resumen."><img src="capturas/desktop-dark-despues-20-borrador-cancelar.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Pulsar Cancelar. Escritorio · Oscuro. Cancelar cierra la ventana y devuelve al usuario a Resumen."></a>
+      <p>Cancelar cierra la ventana y devuelve al usuario a Resumen.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Pulsar Cancelar. Móvil · Claro. Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido."><img src="capturas/movil-light-antes-20-borrador-cancelar.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Pulsar Cancelar. Móvil · Claro. Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido."></a>
+      <p>Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Pulsar Cancelar. Móvil · Claro. Cancelar cierra la ventana y devuelve al usuario a Resumen."><img src="capturas/movil-light-despues-20-borrador-cancelar.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Pulsar Cancelar. Móvil · Claro. Cancelar cierra la ventana y devuelve al usuario a Resumen."></a>
+      <p>Cancelar cierra la ventana y devuelve al usuario a Resumen.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Pulsar Cancelar. Móvil · Oscuro. Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido."><img src="capturas/movil-dark-antes-20-borrador-cancelar.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Pulsar Cancelar. Móvil · Oscuro. Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido."></a>
+      <p>Cancelar saca al usuario de la recuperación y abre el selector del tipo de pedido.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Pulsar Cancelar. Móvil · Oscuro. Cancelar cierra la ventana y devuelve al usuario a Resumen."><img src="capturas/movil-dark-despues-20-borrador-cancelar.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Pulsar Cancelar. Móvil · Oscuro. Cancelar cierra la ventana y devuelve al usuario a Resumen."></a>
+      <p>Cancelar cierra la ventana y devuelve al usuario a Resumen.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-22" >
+      <h2>Recuperación de borradores · Volver a Nuevo pedido</h2>
+      <p class="observacion">Tras cancelar la confirmación de descarte del prototipo, «Continuar borrador» recuperó la nota y la imagen en los cuatro escenarios.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-21-borrador-reabrir.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Volver a Nuevo pedido. Escritorio · Claro. El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece."><img src="capturas/desktop-light-antes-21-borrador-reabrir.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Volver a Nuevo pedido. Escritorio · Claro. El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece."></a>
+      <p>El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-21-borrador-reabrir.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Volver a Nuevo pedido. Escritorio · Claro. La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte."><img src="capturas/desktop-light-despues-21-borrador-reabrir.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Volver a Nuevo pedido. Escritorio · Claro. La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte."></a>
+      <p>La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-21-borrador-reabrir.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Volver a Nuevo pedido. Escritorio · Oscuro. El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece."><img src="capturas/desktop-dark-antes-21-borrador-reabrir.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Volver a Nuevo pedido. Escritorio · Oscuro. El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece."></a>
+      <p>El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-21-borrador-reabrir.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Volver a Nuevo pedido. Escritorio · Oscuro. La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte."><img src="capturas/desktop-dark-despues-21-borrador-reabrir.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Volver a Nuevo pedido. Escritorio · Oscuro. La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte."></a>
+      <p>La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-21-borrador-reabrir.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Volver a Nuevo pedido. Móvil · Claro. El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece."><img src="capturas/movil-light-antes-21-borrador-reabrir.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Volver a Nuevo pedido. Móvil · Claro. El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece."></a>
+      <p>El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-21-borrador-reabrir.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Volver a Nuevo pedido. Móvil · Claro. La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte."><img src="capturas/movil-light-despues-21-borrador-reabrir.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Volver a Nuevo pedido. Móvil · Claro. La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte."></a>
+      <p>La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-21-borrador-reabrir.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Volver a Nuevo pedido. Móvil · Oscuro. El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece."><img src="capturas/movil-dark-antes-21-borrador-reabrir.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Volver a Nuevo pedido. Móvil · Oscuro. El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece."></a>
+      <p>El selector del tipo vuelve a abrirse. La recuperación anterior ya no aparece.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-21-borrador-reabrir.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Volver a Nuevo pedido. Móvil · Oscuro. La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte."><img src="capturas/movil-dark-despues-21-borrador-reabrir.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Volver a Nuevo pedido. Móvil · Oscuro. La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte."></a>
+      <p>La recuperación vuelve a abrirse con el mismo cliente y diseño. «Descartar borrador» abre una confirmación atendida aparte.</p>
+    </figure></div></div>
+    </section><section class="caso" id="comparacion-23" >
+      <h2>Recuperación de borradores · Confirmación de descarte</h2>
+      <p class="observacion">Estas capturas corresponden a decisiones distintas, porque la versión oficial no ofrece una acción separada para descartar el borrador.</p>
+      <div class="escenario" data-profile="desktop-light"><h3>Escritorio · Claro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-antes-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Confirmación de descarte. Escritorio · Claro. La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación."><img src="capturas/desktop-light-antes-20-borrador-cancelar.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Confirmación de descarte. Escritorio · Claro. La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación."></a>
+      <p>La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-light-despues-22-borrador-descartar.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Confirmación de descarte. Escritorio · Claro. La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada."><img src="capturas/desktop-light-despues-22-borrador-descartar.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Confirmación de descarte. Escritorio · Claro. La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada."></a>
+      <p>La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada.</p>
+    </figure></div></div><div class="escenario" data-profile="desktop-dark"><h3>Escritorio · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Escritorio · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-antes-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Confirmación de descarte. Escritorio · Oscuro. La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación."><img src="capturas/desktop-dark-antes-20-borrador-cancelar.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Confirmación de descarte. Escritorio · Oscuro. La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación."></a>
+      <p>La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>1440 × 900</span></figcaption>
+      <a href="capturas/desktop-dark-despues-22-borrador-descartar.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Confirmación de descarte. Escritorio · Oscuro. La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada."><img src="capturas/desktop-dark-despues-22-borrador-descartar.jpg" width="1440" height="900" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Confirmación de descarte. Escritorio · Oscuro. La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada."></a>
+      <p>La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-light"><h3>Móvil · Claro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Claro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-antes-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Confirmación de descarte. Móvil · Claro. La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación."><img src="capturas/movil-light-antes-20-borrador-cancelar.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Confirmación de descarte. Móvil · Claro. La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación."></a>
+      <p>La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-light-despues-22-borrador-descartar.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Confirmación de descarte. Móvil · Claro. La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada."><img src="capturas/movil-light-despues-22-borrador-descartar.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Confirmación de descarte. Móvil · Claro. La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada."></a>
+      <p>La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada.</p>
+    </figure></div></div><div class="escenario" data-profile="movil-dark"><h3>Móvil · Oscuro</h3><div class="pareja" role="group" aria-label="Comparación Móvil · Oscuro"><figure>
+      <figcaption><strong>Antes · Oficial v3.70.19</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-antes-20-borrador-cancelar.jpg" aria-label="Abrir captura a tamaño original. Antes · Oficial v3.70.19. Recuperación de borradores · Confirmación de descarte. Móvil · Oscuro. La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación."><img src="capturas/movil-dark-antes-20-borrador-cancelar.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Antes · Oficial v3.70.19. Recuperación de borradores · Confirmación de descarte. Móvil · Oscuro. La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación."></a>
+      <p>La captura enlaza la acción «Cancelar» de la versión oficial, que ya cambió la pantalla sin pedir confirmación.</p>
+    </figure><figure>
+      <figcaption><strong>Después · Prototipo</strong> <span>390 × 844</span></figcaption>
+      <a href="capturas/movil-dark-despues-22-borrador-descartar.jpg" aria-label="Abrir captura a tamaño original. Después · Prototipo. Recuperación de borradores · Confirmación de descarte. Móvil · Oscuro. La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada."><img src="capturas/movil-dark-despues-22-borrador-descartar.jpg" width="390" height="844" loading="lazy" decoding="async" alt="Después · Prototipo. Recuperación de borradores · Confirmación de descarte. Móvil · Oscuro. La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada."></a>
+      <p>La captura muestra el paso adicional después de pulsar «Descartar borrador» y antes de eliminar nada.</p>
+    </figure></div></div>
+    </section>
+<section class="muestra" id="teclado">
+<h2>Teclado y accesibilidad</h2>
+<p>Se enfocó «Nuevo pedido», se pulsó Enter y luego Tab. Se leyó el foco activo de Chromium y se comprobó su pertenencia al selector. El selector oficial carece de <code>role="dialog"</code>. El prototipo expone ese rol y un nombre accesible.</p>
+<div class="tabla"><table><thead><tr><th scope="col">Escenario</th><th scope="col">Antes · Tab</th><th scope="col">Después · Tab</th></tr></thead><tbody><tr><th scope="row">Escritorio · Claro</th><td>Avisos (11) · fuera del selector</td><td>Personalizado · dentro del diálogo</td></tr><tr><th scope="row">Escritorio · Oscuro</th><td>Avisos (11) · fuera del selector</td><td>Personalizado · dentro del diálogo</td></tr><tr><th scope="row">Móvil · Claro</th><td>Avisos (11) · fuera del selector</td><td>Personalizado · dentro del diálogo</td></tr><tr><th scope="row">Móvil · Oscuro</th><td>Avisos (11) · fuera del selector</td><td>Personalizado · dentro del diálogo</td></tr></tbody></table></div>
+<h3 style="margin-top:1.2rem">Prueba complementaria con axe</h3>
+<p>Se aplicaron las reglas automatizadas WCAG A y AA disponibles en axe, hasta WCAG 2.2. Entre paréntesis se indica el número de nodos reportados por regla. El alcance se limita a estas pantallas y pasos.</p>
+<div class="tabla"><table><thead><tr><th scope="col">Escenario</th><th scope="col">Pantalla</th><th scope="col">Antes · Reglas con hallazgos</th><th scope="col">Después · Reglas con hallazgos</th></tr></thead><tbody><tr><th scope="row">Escritorio · Claro</th><td>Resumen</td><td>Contraste (11)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Escritorio · Claro</th><td>Pedidos pendientes</td><td>Contraste (2)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Escritorio · Claro</th><td>Cliente</td><td>Nombre de botón (1), Contraste (11), Etiqueta de campo (3), Nombre de selector (1)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Escritorio · Oscuro</th><td>Resumen</td><td>Contraste (2)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Escritorio · Oscuro</th><td>Pedidos pendientes</td><td>Contraste (1)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Escritorio · Oscuro</th><td>Cliente</td><td>Nombre de botón (1), Contraste (2), Etiqueta de campo (3), Nombre de selector (1)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Móvil · Claro</th><td>Resumen</td><td>Contraste (11)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Móvil · Claro</th><td>Pedidos pendientes</td><td>Contraste (2)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Móvil · Claro</th><td>Cliente</td><td>Nombre de botón (1), Contraste (11), Etiqueta de campo (3), Nombre de selector (1)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Móvil · Oscuro</th><td>Resumen</td><td>Contraste (2)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Móvil · Oscuro</th><td>Pedidos pendientes</td><td>Contraste (1)</td><td>Ninguna detectada</td></tr><tr><th scope="row">Móvil · Oscuro</th><td>Cliente</td><td>Nombre de botón (1), Contraste (2), Etiqueta de campo (3), Nombre de selector (1)</td><td>Ninguna detectada</td></tr></tbody></table></div>
+</section>
+<section class="muestra" id="metodo">
+<h2>Método y datos</h2>
+<p>Oficial v3.70.19 desde el commit <a href="https://github.com/kdnaskrlos/Pedidos-Personalizados/commit/6ff7ccd706ab390baceca66481f632727352804e"><code>6ff7ccd706ab390baceca66481f632727352804e</code></a>. Prototipo <a href="https://github.com/kdnaskrlos/Pedidos-Personalizados/blob/58530d40ffd25840a4138bc4992d54ba84418e85/demo/prototipo/pedidos.html"><code>demo/prototipo/pedidos.html</code></a> desde <code>58530d4</code>.</p>
+<p>Chromium 156.0.8078.79, escritorio a 1.440 × 900 y móvil emulado a 390 × 844, ambos a escala 1. Los JPEG provienen directamente de Chromium y conservan la ventana completa. El texto y las etiquetas del informe se presentan fuera de las capturas.</p>
+<p>Se fijó el reloj al 3 de diciembre de 2026 a las 12:30 en Caracas y se usó la misma cuenta ficticia de administración. La aplicación oficial se conectó a emuladores locales de Firebase mediante el arnés de pruebas y recibió una copia de los datos ficticios del prototipo. El prototipo usó su almacenamiento local. Las solicitudes de producción se bloquearon. La fuente oficial Plus Jakarta Sans se sirvió desde archivos WOFF2 de <a href="https://www.npmjs.com/package/@fontsource/plus-jakarta-sans/v/5.3.0">Fontsource 5.3.0</a> porque la descarga desde Google Fonts estaba bloqueada.</p>
+<p>Las capturas de formularios usan «Cliente Simulado», el diseño «Camisetas Feria Creativa», franela 2XL en cantidad 3 y la misma referencia HEIC de prueba en ambas sesiones. La etiqueta de entrega «Mañana» corresponde al 4 de diciembre de 2026.</p>
+<details>
+<summary>Ver los 19 pedidos ficticios compartidos</summary>
+<div class="tabla"><table><thead><tr><th scope="col">Código</th><th scope="col">Cliente</th><th scope="col">Diseño</th><th scope="col">Tipo</th><th scope="col">Estado</th><th scope="col">Avisado</th><th scope="col">Entrega</th></tr></thead><tbody><tr><th scope="row">P-0001</th><td>María González</td><td>Logo Panadería El Trigal</td><td>Personalizado</td><td>Pendiente</td><td>No</td><td>2026-12-01</td></tr><tr><th scope="row">P-0002</th><td>José Ramírez</td><td>Cumpleaños Valentina 15</td><td>Personalizado</td><td>Pendiente</td><td>No</td><td>2026-11-28</td></tr><tr><th scope="row">P-0003</th><td>Luis Pérez</td><td>Equipo de Kickingball</td><td>Personalizado</td><td>Pendiente</td><td>No</td><td>2026-12-03</td></tr><tr><th scope="row">P-0004</th><td>Andrea Rodríguez</td><td>Promoción 5to año 2026</td><td>Personalizado</td><td>Pendiente</td><td>No</td><td>2026-12-04</td></tr><tr><th scope="row">P-0005</th><td>Colegio San Agustín</td><td>Gorra Taller Mecánico Ruiz</td><td>Personalizado</td><td>Pendiente</td><td>No</td><td>2026-12-05</td></tr><tr><th scope="row">P-0006</th><td>Carlos Gutiérrez</td><td>Uniforme Farmacia La Salud</td><td>Personalizado</td><td>Pendiente</td><td>No</td><td>2026-12-09</td></tr><tr><th scope="row">P-0007</th><td>Daniela Mendoza</td><td>Hoodie Graduación Ingeniería</td><td>Personalizado</td><td>Pendiente</td><td>No</td><td>2026-12-18</td></tr><tr><th scope="row">P-0008</th><td>Club Deportivo Los Halcones</td><td>Franelas Día del Padre</td><td>Personalizado</td><td>Listo</td><td>No</td><td>2026-12-02</td></tr><tr><th scope="row">P-0009</th><td>Pedro Hernández</td><td>Logo Barbería Estilo</td><td>Personalizado</td><td>Listo</td><td>Sí</td><td>2026-12-02</td></tr><tr><th scope="row">P-0010</th><td>Gabriela Rojas</td><td>Camisas Iglesia Renacer</td><td>Personalizado</td><td>Listo</td><td>Sí</td><td>2026-11-27</td></tr><tr><th scope="row">P-0011</th><td>Farmacia La Salud</td><td>Franela personalizada Mamá</td><td>Personalizado</td><td>Listo</td><td>Sí</td><td>2026-11-25</td></tr><tr><th scope="row">P-0012</th><td>Academia de Fútbol Táchira</td><td>Uniforme Ferretería El Tornillo</td><td>Personalizado</td><td>Entregado</td><td>Sí</td><td>2026-11-23</td></tr><tr><th scope="row">S-0013</th><td>María González</td><td>Uniforme Los Halcones Sub-12</td><td>Sublimacion</td><td>Pendiente</td><td>No</td><td>2026-12-02</td></tr><tr><th scope="row">S-0014</th><td>José Ramírez</td><td>Camisas Maratón 10K</td><td>Sublimacion</td><td>Pendiente</td><td>No</td><td>2026-12-04</td></tr><tr><th scope="row">S-0015</th><td>Luis Pérez</td><td>Licras Academia de Baile</td><td>Sublimacion</td><td>Pendiente</td><td>No</td><td>2026-12-07</td></tr><tr><th scope="row">S-0016</th><td>Andrea Rodríguez</td><td>Selección Voleibol Femenino</td><td>Sublimacion</td><td>Pendiente</td><td>No</td><td>2026-12-12</td></tr><tr><th scope="row">S-0017</th><td>Colegio San Agustín</td><td>Franelas Evento Corporativo</td><td>Sublimacion</td><td>Listo</td><td>No</td><td>2026-12-02</td></tr><tr><th scope="row">S-0018</th><td>Carlos Gutiérrez</td><td>Trajes de baño Club Delfines</td><td>Sublimacion</td><td>Listo</td><td>Sí</td><td>2026-11-28</td></tr><tr><th scope="row">S-0019</th><td>Daniela Mendoza</td><td>Uniformes Academia Táchira</td><td>Sublimacion</td><td>Entregado</td><td>Sí</td><td>2026-11-21</td></tr></tbody></table></div>
+</details>
+</section>
+</main>
+<script>
+const selector = document.querySelector('#perfil');
+const estado = document.querySelector('#estado');
+const escenarios = document.querySelectorAll('[data-profile]');
+const mobile = window.matchMedia('(max-width: 700px)').matches;
+const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+selector.value = (mobile ? 'movil' : 'desktop') + (dark ? '-dark' : '-light');
+function mostrar() {
+  const perfil = selector.value;
+  for (const escenario of escenarios) {
+    escenario.hidden = perfil !== 'todos' && escenario.dataset.profile !== perfil;
+  }
+  for (const caso of document.querySelectorAll('[data-solo-movil]')) {
+    caso.hidden = !caso.querySelector('[data-profile]:not([hidden])');
+  }
+  estado.textContent = perfil === 'todos' ? 'Cuatro escenarios visibles' : selector.selectedOptions[0].textContent;
+}
+selector.addEventListener('change', mostrar);
+document.querySelector('nav').addEventListener('click', event => {
+  const link = event.target.closest('a');
+  if (link && document.querySelector(link.hash)?.hidden) {
+    selector.value = dark ? 'movil-dark' : 'movil-light';
+    mostrar();
+  }
+});
+mostrar();
+</script>
+</body>
+</html>
