@@ -6,6 +6,10 @@
 - En la comparación controlada, la reapertura fue entre 64 % y 75 % más rápida en PC y entre 65 % y 68 % en el perfil móvil. Las mediciones usan Chromium y datos ficticios. [Resultados completos](rendimiento-v3.70.13.md#mediciones)
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 
+## Prototipo visual · 3 de diciembre de 2026
+
+La rama `prototype/pedidos-redesign` conserva la [primera versión](../demo/prototipo/pedidos.html) y añade una [segunda versión autónoma](../demo/prototipo/pedidos-v2.html) basada en la referencia Stalisty. Ambas usan datos ficticios. La entrega está pendiente de revisión visual del propietario. [Dirección visual](../demo/prototipo/DESIGN-v2.md) · [Evaluación](../demo/prototipo/EVALUACION-v2.md)
+
 ## Incidencia de notificaciones en móvil
 
 El propietario confirmó que escritorio funciona y que el interruptor móvil se apaga tras un tiempo en v3.70.11. Se reprodujeron una lectura temporal de permiso `default`, una sesión aún sin restaurar y un rechazo de IndexedDB al recibir un mensaje de BroadcastChannel. v3.70.12 conserva la intención, separa permiso y registro y añade 100 eventos locales consultables y copiables. Sigue pendiente identificar el desencadenante en el teléfono y verificar FCM real. [Auditoría y protocolo](notificaciones-push.md#v37012--incidencia-del-interruptor-móvil)

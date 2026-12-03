@@ -1,5 +1,10 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-03 · Segunda versión del prototipo
+
+- Se crea `demo/prototipo/pedidos-v2.html` como copia autónoma con paleta neutra, marco oscuro y densidad adaptada al móvil. La versión anterior conserva sus archivos y sus datos locales. El código de la aplicación oficial queda fuera del cambio.
+- Se cotejan ambos prototipos en Chromium con la misma referencia temporal y pedidos ficticios. El informe registra pruebas de accesibilidad, regresiones de interacción y límites de la evaluación. [Evidencia y resultados](../demo/prototipo/EVALUACION-v2.md)
+
 ## 2026-12-02 · Candidata v3.70.19
 
 - Base publicada v3.70.12 restaurada en `993c844`. La ventana **¡Pedido listo!** queda más compacta y permite abrir WhatsApp, aplazar el aviso o registrarlo manualmente.
