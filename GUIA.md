@@ -79,6 +79,20 @@ Firebase → **Authentication → Configuración → Dominios autorizados → Ag
 - **iPhone (Safari):** botón Compartir → **Agregar a inicio**.
 - **PC (Chrome/Edge):** ícono de instalar en la barra de direcciones, o el botón **Instalar app** arriba a la derecha.
 
+## Avisar que un pedido está listo
+
+Al pulsar **Marcar pedido listo**, la ventana **¡Pedido listo!** ofrece tres opciones.
+
+- **Avisar por WhatsApp** abre el mensaje habitual para el cliente.
+- **Más tarde** deja el pedido en **Avisos → Por avisar al cliente**.
+- **Marcar como avisado** sirve para registrar un aviso que ya diste por otro medio. También está en el detalle del pedido mientras el aviso esté pendiente.
+
+Al confirmar el registro, el pedido conserva el estado **Listo**, aparece en **Sin retirar** y puedes pulsar **Deshacer** durante unos segundos. En el detalle quedan disponibles **Recordar** y **Entregado**.
+
+Puedes cerrar la ventana y seguir trabajando mientras se guarda el aviso. Si la espera se prolonga, verás **Aviso pendiente** y el pedido seguirá en **Por avisar**. Puedes cerrar por completo la app y volver a abrirla en el mismo perfil del navegador. El aviso sigue pendiente hasta que Firestore confirme la escritura al recuperar la conexión. Mientras tanto, **Reabrir** y **Entregado** quedan deshabilitados para ese pedido. Podrás volver a intentarlo si se rechaza la escritura.
+
+En el detalle de un pedido listo y pendiente de aviso, las acciones se distribuyen en tres filas. **Descargar** está disponible en escritorio y la papelera requiere permiso de eliminación y confirmación.
+
 ---
 
 ## Bueno saber

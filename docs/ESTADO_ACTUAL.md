@@ -1,8 +1,8 @@
 # Estado actual de Pedidos Personalizados
 
 - Actualización del 2 de diciembre de 2026.
-- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial publicada **v3.70.18** en `3141998e252679e46d2a378016e5a2cf7218b90b`, caché `pedidos-v197`. [GitHub Pages](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [Registro de v3.70.18](miniaturas-v3.70.18.md)
-- Candidata **restauración de v3.70.12** desde `1da18f0fba1e86aeb8965a539b3cc2e9a878efed`, en la rama `codex/restaurar-v3.70.12` y con caché `pedidos-v198`. El propietario decidió retirar los cambios funcionales posteriores y conservar el historial. La fusión y publicación quedan pendientes de autorización. [Alcance y validación](restauracion-v3.70.12.md)
+- Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial publicada **v3.70.12** en `993c844f367ab74321b251d9542ba0e40720d415`, caché `pedidos-v198`. La restauración reemplazó el código funcional de v3.70.18 y conservó su historial. [GitHub Pages](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [Restauración](restauracion-v3.70.12.md)
+- Candidata **v3.70.19** en `codex/v3.70.19-aviso-manual`, pendiente de revisión y autorización de publicación. Añade el aviso manual a **¡Pedido listo!** y al detalle. El seguimiento sobrevive al cierre completo en el mismo perfil del navegador. Reabrir y Entregado esperan la resolución de la escritura y el pedido pasa a **Sin retirar** cuando Firestore confirma la escritura. La instalación actualiza el HTML en el mismo espacio de caché `pedidos-v198`. [Flujo de aviso](../GUIA.md#avisar-que-un-pedido-está-listo) · [Bitácora](BITACORA.md)
 - En la comparación controlada, la reapertura fue entre 64 % y 75 % más rápida en PC y entre 65 % y 68 % en el perfil móvil. Las mediciones usan Chromium y datos ficticios. [Resultados completos](rendimiento-v3.70.13.md#mediciones)
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 

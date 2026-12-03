@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "node:test";
 import { chromium, devices } from "playwright-core";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
-import { doc, getDocFromServer, updateDoc, writeBatch } from "firebase/firestore";
+import { deleteDoc, doc, getDocFromServer, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 
 const projectId = "demo-pedidos-codex";
 const root = new URL("../", import.meta.url);
@@ -574,8 +576,8 @@ async function comprobarEtiquetas(page, env) {
   await comprobarGuardado(id,"tienda","Comic Shop");
 }
 
-test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador y funciones del pedido", {timeout:180000}, async () => {
-  const {server,url,publicarWorker} = await appDePrueba("boot();",undefined,"","3141998e252679e46d2a378016e5a2cf7218b90b");
+test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador y funciones del pedido", {timeout:180000}, async () => {
+  const {server,url,publicarWorker} = await appDePrueba("boot();",undefined,"","993c844f367ab74321b251d9542ba0e40720d415");
   let navegador, env;
   const errores = [];
   try {
@@ -670,12 +672,12 @@ test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador 
       })(),
       crearSublimado(cel,"Tema móvil")
     ]);
-    await crearSublimado(cel,"Borrador de v3.70.18",{foto:true,borrador:true});
+    await crearSublimado(cel,"Borrador de v3.70.12",{foto:true,borrador:true});
     await cel.waitForFunction(() => Object.entries(localStorage).some(([k,v]) =>
-      k.startsWith("cs-borrador-") && JSON.parse(v).F.nota === "Nota Borrador de v3.70.18" && JSON.parse(v).F.imagenes.some(im => im.local)));
+      k.startsWith("cs-borrador-") && JSON.parse(v).F.nota === "Nota Borrador de v3.70.12" && JSON.parse(v).F.imagenes.some(im => im.local)));
     for (const tab of paginas) {
-      assert.match(await tab.locator(".ver").textContent(),/v3\.70\.18/);
-      assert.ok(await tab.evaluate(async () => (await caches.keys()).includes("pedidos-v197")));
+      assert.equal(await tab.locator(".ver").textContent(),"v3.70.12");
+      assert.ok(await tab.evaluate(async () => (await caches.keys()).includes("pedidos-v198")));
       await tab.goto("about:blank");
     }
     const instalaciones = [[page,desktop],[cel,mobile]];
@@ -695,20 +697,20 @@ test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador 
       await tab.waitForFunction(async () => {
         const claves = await caches.keys();
         const registro = await navigator.serviceWorker.getRegistration();
-        return claves.includes("pedidos-v198") && !claves.includes("pedidos-v197") &&
+        return claves.includes("pedidos-v198") &&
           navigator.serviceWorker.controller === registro.active && registro.active?.state === "activated" &&
           registro.active !== window.workerAnterior;
       });
       const html = await tab.evaluate(async () => (await (await caches.open("pedidos-v198")).match("/index.html")).text());
-      assert.match(html,/const VERSION = "v3\.70\.12"/);
+      assert.match(html,/const VERSION = "v3\.70\.19"/);
       await contexto.setOffline(true);
-      await tab.goto(url + "/?restauracion=198");
-      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.12");
+      await tab.goto(url + "/?actualizacion=37019");
+      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.19");
     }
     await cel.locator('[data-act="nuevo"]:visible').first().click();
     await cel.locator("#dok").click();
     await visible(cel.locator('#imgs img[src^="data:image/"]').first());
-    assert.equal(await cel.locator("#in-nota").inputValue(),"Nota Borrador de v3.70.18");
+    assert.equal(await cel.locator("#in-nota").inputValue(),"Nota Borrador de v3.70.12");
     await cel.locator("[data-cerrar]:visible").first().click();
     await cel.locator("#okc").click();
     await oculto(cel.locator("#save"));
@@ -908,18 +910,19 @@ test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador 
     // Simula un pedido y una foto ya existentes antes de actualizar las reglas.
     env = await initializeTestEnvironment({projectId,firestore:{host:dbHost,port:Number(dbPort)}});
     const foto = "referencia-historica";
+    const fechaHistorica = "2024-01-15";
     const bytes = await readFile(new URL("icono-192.png",root));
     await env.withSecurityRulesDisabled(async context => {
       const db = context.firestore(), lote = writeBatch(db);
       lote.set(doc(db,"pedidos","pedido-historico"),{
-        tipo:"sublimacion",codigo:"S-0011",creadoPor:"equipoprueba",creadoEn:"2024-01-01",fechaEntrega:"2026-12-04",estado:"pendiente",
+        tipo:"sublimacion",codigo:"S-0011",creadoPor:"equipoprueba",creadoEn:"2024-01-01",fechaEntrega:fechaHistorica,estado:"pendiente",
         tema:"Pedido histórico",nota:"Nota histórica",cliente:{nombre:"Cuenta histórica",telefono:"584120000000"},
         items:[{prenda:"Franela",horma:"Unisex",color:"Fullprint",talla:"M",cant:2}],
         moneda:"USD",precio:5.20,abono:1.00,imagenes:[foto,"foto-inasequible","otra-foto-inasequible"],
         publico:false,lectores:["equipoprueba"],asignados:["adminprueba"],denegados:[]
       });
       lote.set(doc(db,"pedidos","pedido-restringido"),{
-        tipo:"sublimacion",codigo:"S-0012",tema:"Pedido restringido",fechaEntrega:"2026-12-04",
+        tipo:"sublimacion",codigo:"S-0012",tema:"Pedido restringido",fechaEntrega:fechaHistorica,
         creadoPor:"adminprueba",creadoEn:"2024-01-01",estado:"pendiente",items:[],
         cliente:{nombre:"Cuenta restringida",telefono:"584120000000"},publico:false,lectores:["adminprueba"]
       });
@@ -944,7 +947,7 @@ test("escritorio y móvil: restauración desde v3.70.18, cola offline, borrador 
     await cel.locator('[data-go="2"]').click();
     await cel.locator("#in-fecha").click();
     const agendaRestringida = cel.getByRole("dialog",{name:"Fecha de entrega"});
-    await visible(agendaRestringida.locator('.dpg:not([inert]) button[data-d="2026-12-04"][aria-label$="1 entrega"]'));
+    await visible(agendaRestringida.locator(`.dpg:not([inert]) button[data-d="${fechaHistorica}"][aria-label$="1 entrega"]`));
     assert.equal(await agendaRestringida.locator(".agrow").count(),1);
     assert.doesNotMatch(await agendaRestringida.innerText(),/Cuenta restringida|Pedido restringido/);
     await pedidosNav(page).click();
@@ -1169,6 +1172,267 @@ test("preview de Notificaciones sin red, con vistas y estados interactivos", {ti
   } finally { await browser.close(); }
 });
 
+test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada, recuperación y deshacer", {timeout:120000}, async () => {
+  const {server,url} = await appDePrueba();
+  const carpeta = process.env.PEDIDOS_VISTAS_AVISO;
+  const perfil = await mkdtemp(join(tmpdir(),"pedidos-cierre-"));
+  let browser, env, movil;
+  try {
+    if (carpeta) await mkdir(carpeta,{recursive:true});
+    env = await initializeTestEnvironment({projectId,firestore:{host:dbHost,port:Number(dbPort)}});
+    await env.clearFirestore();
+    const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+    browser = await chromium.launch({executablePath,args:["--no-sandbox"]});
+    const escritorio = await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
+    const soloLocal = r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort();
+    await escritorio.route(/^https?:/,soloLocal);
+    let ventanasWhatsApp = 0;
+    const abrirMovil = async offline => {
+      movil = await chromium.launchPersistentContext(perfil,{
+        ...devices["Pixel 7"],executablePath,args:["--no-sandbox"],reducedMotion:"reduce",offline
+      });
+      await movil.route(/^https?:/,soloLocal);
+      const restauradas = movil.pages();
+      const pagina = await movil.newPage();
+      await Promise.all(restauradas.map(p => p.close()));
+      pagina.on("popup",() => ventanasWhatsApp++);
+      pagina.setDefaultTimeout(12000);
+      return pagina;
+    };
+    const pc = await escritorio.newPage();
+    pc.setDefaultTimeout(12000);
+    let cel = await abrirMovil(false);
+    await pc.goto(url);
+    await pc.locator("#bn").fill("Admin de avisos");
+    await pc.locator("#bu").fill("adminavisos");
+    await pc.locator("#bp").fill("72406359");
+    await pc.locator("#bp2").fill("72406359");
+    await pc.locator("#bootForm button").click();
+    await visible(pc.locator(".shell"));
+    await iniciar(cel,url,"adminavisos","72406359");
+
+    const datos = async (id,accion = async ref => (await getDocFromServer(ref)).data()) => {
+      let resultado;
+      await env.withSecurityRulesDisabled(async contexto => {
+        resultado = await accion(doc(contexto.firestore(),"pedidos",id));
+      });
+      return resultado;
+    };
+    const tarjeta = (page,tema) => page.locator(".oc2:visible").filter({hasText:tema});
+    const filtrar = async (page,filtro) => {
+      await page.locator('[data-view="pedidos"]:visible').first().click();
+      await page.locator(`[data-filtro="${filtro}"]:visible`).click();
+      const tab = page.locator('[data-tab="sublimacion"]:visible');
+      if (await tab.count()) await tab.click();
+    };
+    const comprobarAvisado = async id => {
+      const p = await datos(id);
+      assert.equal(p.estado,"listo");
+      assert.equal(p.avisado,true);
+      assert.ok(Number.isFinite(Date.parse(p.avisadoEn)));
+      assert.equal(p.avisadoPor,"adminavisos");
+    };
+
+    const tema = "Aviso manual para revisión";
+    await crearSublimado(pc,tema);
+    await filtrar(pc,"pendientes");
+    await tarjeta(pc,tema).click();
+    const id = await tarjeta(pc,tema).getAttribute("data-open");
+    await pc.locator("#d-listo").click();
+    const popup = pc.locator(".okpop");
+    await visible(popup);
+    assert.deepEqual(await popup.locator(".btn").allTextContents(),["Avisar por WhatsApp","Más tarde","Marcar como avisado"]);
+    assert.equal(await popup.locator(".note").count(),0);
+    if (carpeta) await popup.screenshot({path:`${carpeta}/pedido-listo.png`,animations:"disabled"});
+    await popup.getByRole("button",{name:"Marcar como avisado"}).click();
+    await oculto(popup);
+    assert.equal(escritorio.pages().length,1);
+    await comprobarAvisado(id);
+    await pc.getByRole("button",{name:"Deshacer",exact:true}).click();
+    await visible(pc.getByText("Deshecho",{exact:true}));
+    const deshecho = await datos(id);
+    assert.equal(deshecho.estado,"listo");
+    assert.equal(deshecho.avisado,false);
+    assert.equal(deshecho.avisadoEn,null);
+    assert.equal(deshecho.avisadoPor,null);
+
+    for (const [page,esPC] of [[pc,true],[cel,false]]) {
+      await page.locator('[data-view="avisos"]:visible').first().click();
+      await visible(page.locator(`[data-avisar="${id}"]`));
+      await page.locator(`.arow[data-open="${id}"]`).click();
+      const pie = page.locator(".dfoot");
+      const filas = await pie.evaluate(el => {
+        const filas = new Map();
+        for (const boton of el.querySelectorAll(".btn")) {
+          if (!boton.getClientRects().length) continue;
+          const {top} = boton.getBoundingClientRect();
+          if (!filas.has(top)) filas.set(top,[]);
+          filas.get(top).push(boton.getAttribute("aria-label") || boton.textContent);
+        }
+        return [...filas.values()];
+      });
+      assert.deepEqual(filas,[
+        ["Eliminar pedido","Reabrir","Editar",...(esPC ? ["Descargar"] : [])],
+        ["Avisar por WhatsApp"],
+        ["Marcar como avisado","Entregado"]
+      ]);
+      const [whatsapp,primera] = await Promise.all([
+        pie.locator("#d-wa").boundingBox(),pie.locator(".drow2").boundingBox()
+      ]);
+      assert.equal(whatsapp.width,primera.width);
+      if (carpeta) {
+        await oculto(page.locator(".toast"));
+        await pie.screenshot({path:`${carpeta}/${esPC ? "escritorio" : "movil"}.png`,animations:"disabled",scale:"css"});
+      }
+      await pie.locator("#d-del").click();
+      await visible(page.getByRole("heading",{name:/¿Eliminar el pedido/}));
+      await page.getByRole("button",{name:"Cancelar",exact:true}).click();
+      if (esPC) await page.locator(".pdback").click();
+    }
+
+    let detalle = cel.locator(".pdmd"), manual = detalle.locator(".aviso-manual");
+    const red = async activa => cel.evaluate(async activa => {
+      const {getFirestore,disableNetwork,enableNetwork} = await import("/sdk/firebase-firestore.js");
+      await (activa ? enableNetwork : disableNetwork)(getFirestore());
+    },activa);
+    const filaAvisos = cel.locator(`.arow[data-open="${id}"]`);
+    let deshacer = cel.getByRole("button",{name:"Deshacer",exact:true});
+    const escrituraLocal = async () => (await cel.waitForFunction(async id => {
+      const {getFirestore,getDocFromCache,doc} = await import("/sdk/firebase-firestore.js");
+      try {
+        const s = await getDocFromCache(doc(getFirestore(),"pedidos",id));
+        return s.metadata.hasPendingWrites && s.data()?.avisado && s.data().avisadoEn;
+      } catch { return false; }
+    },id)).jsonValue();
+
+    await red(false);
+    await manual.click();
+    const fechaFallida = await escrituraLocal();
+    assert.equal(await manual.isDisabled(),true);
+    await manual.dispatchEvent("click");
+    await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    await cel.goBack();
+    await oculto(detalle);
+    await visible(filaAvisos.getByText("Aviso pendiente",{exact:true}));
+    await filaAvisos.click();
+    assert.equal(await manual.isDisabled(),true);
+    assert.equal(await detalle.locator("#d-wa").getAttribute("aria-disabled"),"true");
+    assert.equal(await detalle.locator(".pdst").textContent(),"Listo");
+    await manual.dispatchEvent("click");
+    assert.equal(await escrituraLocal(),fechaFallida);
+    assert.equal(await deshacer.count(),0);
+    const previo = await datos(id);
+    assert.equal(previo.avisado,false);
+    await datos(id,deleteDoc);
+    await red(true);
+    await visible(cel.getByText("Error al guardar",{exact:true}));
+    assert.equal(await detalle.isVisible(),true);
+    assert.equal(await manual.isEnabled(),true);
+    await datos(id,ref => setDoc(ref,previo));
+    await visible(filaAvisos.locator("[data-avisar]"));
+
+    await red(false);
+    await manual.click();
+    const fechaEnvio = await escrituraLocal();
+    await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    await detalle.locator(".pdback").click();
+    await oculto(detalle);
+    await filtrar(cel,"retirar");
+    await oculto(tarjeta(cel,tema));
+    assert.equal(await deshacer.count(),0);
+    await cel.locator('[data-act="agenda"]').click();
+    const agendaDuranteGuardado = cel.locator(".agov");
+    await visible(agendaDuranteGuardado);
+    await red(true);
+    await visible(deshacer);
+    assert.equal(await agendaDuranteGuardado.isVisible(),true);
+    await cel.goBack();
+    await oculto(agendaDuranteGuardado);
+    await visible(tarjeta(cel,tema));
+    assert.equal((await datos(id)).avisadoEn,fechaEnvio);
+    await deshacer.click();
+    await visible(cel.getByText("Deshecho",{exact:true}));
+    assert.equal((await datos(id)).avisado,false);
+
+    // Cierra Chromium y arranca otro proceso con el mismo perfil y la red cortada.
+    await cel.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await cel.reload(); // Carga el SDK a través del worker antes de cortar la conexión.
+    await filtrar(cel,"avisar");
+    await tarjeta(cel,tema).click();
+    await cel.waitForFunction(() => !!localStorage.getItem("cs-arranque"));
+    await movil.setOffline(true);
+    await manual.click();
+    const fechaRecarga = await escrituraLocal();
+    await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    for (const selector of ["#d-reab","#d-ent"]) {
+      assert.equal(await detalle.locator(selector).isDisabled(),true,selector);
+      await detalle.locator(selector).dispatchEvent("click");
+    }
+    await movil.close();
+    cel = await abrirMovil(true);
+    await cel.goto(url);
+    detalle = cel.locator(".pdmd");
+    manual = detalle.locator(".aviso-manual");
+    deshacer = cel.getByRole("button",{name:"Deshacer",exact:true});
+    assert.equal(await cel.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith("cs-avisos-manuales-"))),false);
+    await filtrar(cel,"retirar");
+    await oculto(tarjeta(cel,tema));
+    await filtrar(cel,"avisar");
+    await tarjeta(cel,tema).click();
+    await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    for (const selector of ["#d-reab","#d-ent"]) {
+      assert.equal(await detalle.locator(selector).isDisabled(),true,selector);
+      await detalle.locator(selector).dispatchEvent("click");
+    }
+    assert.equal(await manual.isDisabled(),true);
+    await manual.dispatchEvent("click");
+    assert.equal(await escrituraLocal(),fechaRecarga);
+    assert.equal(await deshacer.count(),0);
+    assert.equal((await datos(id)).avisado,false);
+    await movil.setOffline(false);
+    await visible(deshacer);
+    await oculto(detalle);
+    await comprobarAvisado(id);
+    assert.equal((await datos(id)).avisadoEn,fechaRecarga);
+    assert.equal(ventanasWhatsApp,0);
+    await oculto(cel.locator(`[data-avisar="${id}"]`));
+    await filtrar(cel,"retirar");
+    await visible(tarjeta(cel,tema));
+    await cel.reload();
+    await filtrar(cel,"retirar");
+    await tarjeta(cel,tema).click();
+    await visible(detalle.getByRole("link",{name:"Recordar",exact:true}));
+    await visible(detalle.getByRole("button",{name:"Entregado",exact:true}));
+    assert.equal(await detalle.locator("#d-reab").isEnabled(),true);
+    assert.equal(await detalle.locator("#d-ent").isEnabled(),true);
+    assert.equal(await manual.count(),0);
+    await comprobarAvisado(id);
+
+    const temaWA = "Aviso por WhatsApp para revisión";
+    await crearSublimado(pc,temaWA);
+    await filtrar(pc,"pendientes");
+    await tarjeta(pc,temaWA).click();
+    const idWA = await tarjeta(pc,temaWA).getAttribute("data-open");
+    await pc.locator("#d-listo").click();
+    const enlace = popup.getByRole("link",{name:"Avisar por WhatsApp"});
+    const destino = await enlace.getAttribute("href");
+    assert.equal(new URL(destino).hostname,"wa.me");
+    await simularWhatsApp(escritorio,destino);
+    const [chat] = await Promise.all([escritorio.waitForEvent("page"),enlace.click()]);
+    await chat.waitForURL(destino);
+    await chat.close();
+    await visible(pc.getByRole("button",{name:"Deshacer",exact:true}));
+    await oculto(popup);
+    await comprobarAvisado(idWA);
+  } finally {
+    await movil?.close();
+    await rm(perfil,{recursive:true,force:true});
+    await browser?.close();
+    await env?.cleanup();
+    server.close();
+  }
+});
+
 test("pedidos de 10, 30, 50 y 100 partidas en escritorio y móvil", {timeout:260000}, async t => {
   const {server,url} = await appDePrueba();
   let browser, env;
@@ -1270,46 +1534,46 @@ test("pedidos de 10, 30, 50 y 100 partidas en escritorio y móvil", {timeout:260
         const editar = performance.now() - inicioEdicion;
 
         const inicioPNG = performance.now();
-        const descargas = [];
-        const registrar = d => descargas.push(d);
-        await page.evaluate(() => {
-          const original = CanvasRenderingContext2D.prototype.fillText;
-          window.filasPNG = [];
-          CanvasRenderingContext2D.prototype.fillText = function(texto,x,y,...resto) {
-            const {d,f} = this.getTransform(), yy = d * y + f;
-            if (this.canvas.width > 300 && yy >= 0 && yy + d * this.measureText(texto).actualBoundingBoxDescent <= this.canvas.height)
-              window.filasPNG.push(String(texto));
-            return original.call(this,texto,x,y,...resto);
-          };
-          window.restaurarPNG = () => { CanvasRenderingContext2D.prototype.fillText = original; };
-        });
-        page.on("download",registrar);
-        if (perfil === "PC") await Promise.all([page.waitForEvent("download"),page.locator("#d-download").click()]);
-        else await page.locator("#d-download").click();
-        await page.waitForFunction(() => !document.querySelector("#d-download").disabled);
-        const estado = page.locator("#d-download-status");
-        assert.doesNotMatch(await estado.innerText(),/No se pudo/);
-        if (n === 100) {
-          const botones = estado.getByRole("button",{name:/^PNG \d+ de \d+$/});
-          assert.ok(await botones.count() >= 2);
-          for (let i = 0; i < await botones.count(); i++) await Promise.all([
-            page.waitForEvent("download",{predicate:d => d.suggestedFilename().endsWith(`-parte-${i+1}.png`)}),
-            botones.nth(i).click()
-          ]);
-        } else if (perfil === "Móvil") {
-          await Promise.all([page.waitForEvent("download"),estado.getByRole("button",{name:"Descargar PNG",exact:true}).click()]);
+        if (perfil === "Móvil") await oculto(page.locator("#d-download"));
+        else {
+          const descargas = [];
+          const registrar = d => descargas.push(d);
+          await page.evaluate(() => {
+            const original = CanvasRenderingContext2D.prototype.fillText;
+            window.filasPNG = [];
+            CanvasRenderingContext2D.prototype.fillText = function(texto,x,y,...resto) {
+              const {d,f} = this.getTransform(), yy = d * y + f;
+              if (this.canvas.width > 300 && yy >= 0 && yy + d * this.measureText(texto).actualBoundingBoxDescent <= this.canvas.height)
+                window.filasPNG.push(String(texto));
+              return original.call(this,texto,x,y,...resto);
+            };
+            window.restaurarPNG = () => { CanvasRenderingContext2D.prototype.fillText = original; };
+          });
+          page.on("download",registrar);
+          await Promise.all([page.waitForEvent("download"),page.locator("#d-download").click()]);
+          await page.waitForFunction(() => !document.querySelector("#d-download").disabled);
+          const estado = page.locator("#d-download-status");
+          assert.doesNotMatch(await estado.innerText(),/No se pudo/);
+          if (n === 100) {
+            const botones = estado.getByRole("button",{name:/^PNG \d+ de \d+$/});
+            assert.ok(await botones.count() >= 2);
+            for (let i = 0; i < await botones.count(); i++) await Promise.all([
+              page.waitForEvent("download",{predicate:d => d.suggestedFilename().endsWith(`-parte-${i+1}.png`)}),
+              botones.nth(i).click()
+            ]);
+          }
+          for (const archivo of descargas) {
+            const png = await readFile(await archivo.path());
+            assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
+            assert.ok(png.readUInt32BE(20) <= 8192);
+          }
+          const filas = await page.evaluate(() => { window.restaurarPNG(); return window.filasPNG.join("\n"); });
+          for (let i = 0; i < n; i++) assert.match(filas,new RegExp(marcador(i)));
+          assert.match(filas,/EXTRA/);
+          assert.match(filas,/30\.33/);
+          if (n === 100) assert.match(filas,/Último renglón de la nota/);
+          page.off("download",registrar);
         }
-        for (const archivo of descargas) {
-          const png = await readFile(await archivo.path());
-          assert.deepEqual([...png.subarray(0,8)],[137,80,78,71,13,10,26,10]);
-          assert.ok(png.readUInt32BE(20) <= 8192);
-        }
-        const filas = await page.evaluate(() => { window.restaurarPNG(); return window.filasPNG.join("\n"); });
-        for (let i = 0; i < n; i++) assert.match(filas,new RegExp(marcador(i)));
-        assert.match(filas,/EXTRA/);
-        assert.match(filas,/30\.33/);
-        if (n === 100) assert.match(filas,/Último renglón de la nota/);
-        page.off("download",registrar);
         const png = performance.now() - inicioPNG;
 
         await page.locator("#d-listo").click();
@@ -1331,7 +1595,7 @@ test("pedidos de 10, 30, 50 y 100 partidas en escritorio y móvil", {timeout:260
         assert.match(texto,/EXTRA.*30\.33/);
         await page.getByRole("button",{name:"Más tarde",exact:true}).click();
         await page.locator('[data-view="resumen"]:visible').first().click();
-        t.diagnostic(`${perfil}, ${n} partidas: duplicar ${Math.round(mediciones[0])} ms, alta ${Math.round(alta)} ms, edición ${Math.round(editar)} ms, PNG ${Math.round(png)} ms`);
+        t.diagnostic(`${perfil}, ${n} partidas: duplicar ${Math.round(mediciones[0])} ms, alta ${Math.round(alta)} ms, edición ${Math.round(editar)} ms${perfil === "PC" ? `, PNG ${Math.round(png)} ms` : ""}`);
       }
     }
 
