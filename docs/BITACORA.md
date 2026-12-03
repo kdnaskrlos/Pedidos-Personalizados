@@ -1,5 +1,13 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-02 · Candidata v3.70.19
+
+- Base publicada v3.70.12 restaurada en `993c844`. La ventana **¡Pedido listo!** queda más compacta y permite abrir WhatsApp, aplazar el aviso o registrarlo manualmente.
+- El detalle de un pedido listo y pendiente de aviso tiene tres filas de acciones en móvil y escritorio. **Descargar** se muestra en escritorio y la papelera conserva sus permisos y su confirmación.
+- El aviso manual reutiliza `marcarAvisado()` y el mecanismo de **Deshacer**. Espera la confirmación de Firestore y registra `avisado`, `avisadoEn` y `avisadoPor`. El pedido conserva el estado **Listo** y se clasifica en **Sin retirar**.
+- La actualización del HTML reutiliza `pedidos-v198`. La candidata queda pendiente de revisión del propietario. [Guía del flujo](../GUIA.md#avisar-que-un-pedido-está-listo)
+- Validación con `npm test`, `npm run test:emuladores` y `npm run test:navegador` en el proyecto ficticio `demo-pedidos-codex`. Chromium verifica las tres opciones, filas, descarga en escritorio, persistencia, deshacer, guardado pendiente, rechazo y reintento. El recorrido de actualización comprueba la reapertura offline, el borrador y la conversión HEIC. WhatsApp usa un destino interceptado y el móvil se prueba con un Pixel 7 emulado. Queda pendiente la comprobación en dispositivos físicos.
+
 ## 2026-12-02 · Restauración de v3.70.12 preparada
 
 - Por decisión del propietario, se recupera el código funcional de `1da18f0fba1e86aeb8965a539b3cc2e9a878efed` sobre el historial de v3.70.18. El worker usa `pedidos-v198` para reemplazar `pedidos-v197` en los dispositivos.
