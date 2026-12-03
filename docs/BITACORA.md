@@ -7,6 +7,7 @@
 - El aviso manual reutiliza `marcarAvisado()` y el mecanismo de **Deshacer**. Espera la confirmación de Firestore y registra `avisado`, `avisadoEn` y `avisadoPor`. El pedido conserva el estado **Listo** y se clasifica en **Sin retirar**.
 - La actualización del HTML reutiliza `pedidos-v198`. La candidata queda pendiente de revisión del propietario. [Guía del flujo](../GUIA.md#avisar-que-un-pedido-está-listo)
 - Validación con `npm test`, `npm run test:emuladores` y `npm run test:navegador` en el proyecto ficticio `demo-pedidos-codex`. Chromium verifica las tres opciones, filas, descarga en escritorio, persistencia, deshacer, guardado pendiente, rechazo y reintento. El recorrido de actualización comprueba la reapertura offline, el borrador y la conversión HEIC. WhatsApp usa un destino interceptado y el móvil se prueba con un Pixel 7 emulado. Queda pendiente la comprobación en dispositivos físicos.
+- La revisión del PR #28 permite volver atrás o cerrar la ventana mientras Firestore guarda el aviso. Tras cuatro segundos aparece **Aviso pendiente**. La escritura original sigue en la cola de Firestore y la misma pestaña conserva el estado pendiente incluso al recargar. La prueba suspende la conexión, comprueba la navegación y el bloqueo de un segundo aviso para ese pedido, y verifica el rechazo, el reintento y la confirmación al reconectar. [PR #28](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/28)
 
 ## 2026-12-02 · Restauración de v3.70.12 preparada
 

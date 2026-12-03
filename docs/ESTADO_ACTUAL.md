@@ -2,7 +2,7 @@
 
 - Actualización del 2 de diciembre de 2026.
 - Repositorio `kdnaskrlos/Pedidos-Personalizados`. Base oficial publicada **v3.70.12** en `993c844f367ab74321b251d9542ba0e40720d415`, caché `pedidos-v198`. La restauración reemplazó el código funcional de v3.70.18 y conservó su historial. [GitHub Pages](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [Restauración](restauracion-v3.70.12.md)
-- Candidata **v3.70.19** en `codex/v3.70.19-aviso-manual`, pendiente de revisión y autorización de publicación. Añade el aviso manual a **¡Pedido listo!** y al detalle, con confirmación de Firestore antes de cerrar. La instalación actualiza el HTML en el mismo espacio de caché `pedidos-v198`. [Flujo de aviso](../GUIA.md#avisar-que-un-pedido-está-listo) · [Bitácora](BITACORA.md)
+- Candidata **v3.70.19** en `codex/v3.70.19-aviso-manual`, pendiente de revisión y autorización de publicación. Añade el aviso manual a **¡Pedido listo!** y al detalle. Se puede salir durante la espera y el pedido pasa a **Sin retirar** cuando Firestore confirma la escritura. La instalación actualiza el HTML en el mismo espacio de caché `pedidos-v198`. [Flujo de aviso](../GUIA.md#avisar-que-un-pedido-está-listo) · [Bitácora](BITACORA.md)
 - En la comparación controlada, la reapertura fue entre 64 % y 75 % más rápida en PC y entre 65 % y 68 % en el perfil móvil. Las mediciones usan Chromium y datos ficticios. [Resultados completos](rendimiento-v3.70.13.md#mediciones)
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 

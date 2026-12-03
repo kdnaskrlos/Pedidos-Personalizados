@@ -1170,7 +1170,7 @@ test("preview de Notificaciones sin red, con vistas y estados interactivos", {ti
   } finally { await browser.close(); }
 });
 
-test("aviso manual desde Pedido listo y el detalle, con confirmación, deshacer y reintento", {timeout:90000}, async () => {
+test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada, recuperación y deshacer", {timeout:90000}, async () => {
   const {server,url} = await appDePrueba();
   const carpeta = process.env.PEDIDOS_VISTAS_AVISO;
   let browser, env;
@@ -1278,16 +1278,32 @@ test("aviso manual desde Pedido listo y el detalle, con confirmación, deshacer 
       const {getFirestore,disableNetwork,enableNetwork} = await import("/sdk/firebase-firestore.js");
       await (activa ? enableNetwork : disableNetwork)(getFirestore());
     },activa);
+    const filaAvisos = cel.locator(`.arow[data-open="${id}"]`);
+    const deshacer = cel.getByRole("button",{name:"Deshacer",exact:true});
+    const escrituraLocal = async () => (await cel.waitForFunction(async id => {
+      const {getFirestore,getDocFromCache,doc} = await import("/sdk/firebase-firestore.js");
+      try {
+        const s = await getDocFromCache(doc(getFirestore(),"pedidos",id));
+        return s.metadata.hasPendingWrites && s.data()?.avisado && s.data().avisadoEn;
+      } catch { return false; }
+    },id)).jsonValue();
+
     await red(false);
     await manual.click();
+    const fechaFallida = await escrituraLocal();
     assert.equal(await manual.isDisabled(),true);
-    assert.equal(await detalle.getAttribute("aria-busy"),"true");
     await manual.dispatchEvent("click");
-    await cel.locator(".pdback").dispatchEvent("click");
-    // Supera el plazo del guardado optimista que usan otras acciones del detalle.
-    await cel.waitForTimeout(1400);
-    assert.equal(await detalle.isVisible(),true);
+    await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    await cel.goBack();
+    await oculto(detalle);
+    await visible(filaAvisos.getByText("Aviso pendiente",{exact:true}));
+    await filaAvisos.click();
     assert.equal(await manual.isDisabled(),true);
+    assert.equal(await detalle.locator("#d-wa").getAttribute("aria-disabled"),"true");
+    assert.equal(await detalle.locator(".pdst").textContent(),"Listo");
+    await manual.dispatchEvent("click");
+    assert.equal(await escrituraLocal(),fechaFallida);
+    assert.equal(await deshacer.count(),0);
     const previo = await datos(id);
     assert.equal(previo.avisado,false);
     await datos(id,deleteDoc);
@@ -1296,9 +1312,54 @@ test("aviso manual desde Pedido listo y el detalle, con confirmación, deshacer 
     assert.equal(await detalle.isVisible(),true);
     assert.equal(await manual.isEnabled(),true);
     await datos(id,ref => setDoc(ref,previo));
+    await visible(filaAvisos.locator("[data-avisar]"));
+
+    await red(false);
     await manual.click();
+    const fechaEnvio = await escrituraLocal();
+    await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    await detalle.locator(".pdback").click();
+    await oculto(detalle);
+    await filtrar(cel,"retirar");
+    await oculto(tarjeta(cel,tema));
+    assert.equal(await deshacer.count(),0);
+    await cel.locator('[data-act="agenda"]').click();
+    const agendaDuranteGuardado = cel.locator(".agov");
+    await visible(agendaDuranteGuardado);
+    await red(true);
+    await visible(deshacer);
+    assert.equal(await agendaDuranteGuardado.isVisible(),true);
+    await cel.goBack();
+    await oculto(agendaDuranteGuardado);
+    await visible(tarjeta(cel,tema));
+    assert.equal((await datos(id)).avisadoEn,fechaEnvio);
+    await deshacer.click();
+    await visible(cel.getByText("Deshecho",{exact:true}));
+    assert.equal((await datos(id)).avisado,false);
+
+    // La recarga conserva la escritura de Firestore y el estado pendiente de la misma pestaña.
+    await cel.waitForFunction(() => !!navigator.serviceWorker.controller);
+    await cel.reload(); // Carga el SDK a través del worker antes de cortar la conexión.
+    await filtrar(cel,"avisar");
+    await tarjeta(cel,tema).click();
+    await cel.waitForFunction(() => !!localStorage.getItem("cs-arranque"));
+    await movil.setOffline(true);
+    await manual.click();
+    const fechaRecarga = await escrituraLocal();
+    await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    await detalle.locator(".pdback").click();
+    await cel.reload();
+    await filtrar(cel,"avisar");
+    await tarjeta(cel,tema).click();
+    await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    assert.equal(await manual.isDisabled(),true);
+    assert.equal(await escrituraLocal(),fechaRecarga);
+    assert.equal(await deshacer.count(),0);
+    await movil.setOffline(false);
+    await visible(deshacer);
     await oculto(detalle);
     await comprobarAvisado(id);
+    assert.equal((await datos(id)).avisadoEn,fechaRecarga);
     assert.equal(movil.pages().length,1);
     await oculto(cel.locator(`[data-avisar="${id}"]`));
     await filtrar(cel,"retirar");

@@ -87,7 +87,9 @@ Al pulsar **Marcar pedido listo**, la ventana **¡Pedido listo!** ofrece tres op
 - **Más tarde** deja el pedido en **Avisos → Por avisar al cliente**.
 - **Marcar como avisado** sirve para registrar un aviso que ya diste por otro medio. También está en el detalle del pedido mientras el aviso esté pendiente.
 
-Al confirmar el registro, el pedido conserva el estado **Listo**, aparece en **Sin retirar** y puedes pulsar **Deshacer** durante unos segundos. En el detalle quedan disponibles **Recordar** y **Entregado**. Si falla el guardado manual, la ventana sigue abierta y permite volver a intentarlo. Mientras el servidor confirma la escritura, el botón indica **Guardando…**.
+Al confirmar el registro, el pedido conserva el estado **Listo**, aparece en **Sin retirar** y puedes pulsar **Deshacer** durante unos segundos. En el detalle quedan disponibles **Recordar** y **Entregado**.
+
+Puedes cerrar la ventana y seguir trabajando mientras se guarda el aviso. Si la espera se prolonga, verás **Aviso pendiente** y el pedido seguirá en **Por avisar**. Firestore puede completar el guardado al volver la conexión. Podrás volver a intentarlo si se rechaza la escritura.
 
 En el detalle de un pedido listo y pendiente de aviso, las acciones se distribuyen en tres filas. **Descargar** está disponible en escritorio y la papelera requiere permiso de eliminación y confirmación.
 

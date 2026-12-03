@@ -412,6 +412,7 @@ table.mx{border-collapse:collapse;width:100%;font-size:13px}
 .btn.wa.big{min-height:48px;font-size:15px}
 .btn.aviso-manual{min-height:48px;font-size:15px;background:#fff;border-color:#15803d;color:#15803d;white-space:normal;line-height:1.2}
 .btn.aviso-manual svg.i{flex:none}
+.btn.wa[aria-disabled="true"]{opacity:.45}
 
 /* fila de prenda (v2.9) */
 .irow3{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
@@ -1523,6 +1524,7 @@ function boot(){
     const cop = leerArranque(), uid = u?.uid || null;
     stopSubs();
     S.authReady = true; S.uid = uid; S.me = null;
+    recuperarAvisosManuales(uid);
     pushPedidos.cambiarSesion(uid,cop?.uid === uid && cop.me.rol === "admin");
     S.view = "resumen"; S.viewPushed = false; S.q = ""; S.filtro = "pendientes";
     if (uid && cop?.uid === uid) {
@@ -1711,6 +1713,10 @@ function startData(keep){
     if (keep && Object.keys(parts).length < nSubs) return;
     const all = {}; Object.values(parts).forEach(m => Object.assign(all, m));
     Object.keys(BORRAR).forEach(id => delete all[id]);
+    for (const intento of avisosManuales.values()) {
+      const p = all[intento.id];
+      if (intento.uid === S.uid && p?.avisadoEn === intento.fecha) all[intento.id] = {...p,...intento.anterior};
+    }
     S.pedidos = all; render();
   };
   S.remerge = merge;
@@ -1720,8 +1726,20 @@ function startData(keep){
     add(onSnapshot(q, { includeMetadataChanges: true }, s => {
       if (gen !== S.gen || (!keep && !verificada && s.metadata.fromCache)) return;
       if (!s.metadata.fromCache) verificada = true;
-      const m = {}; s.forEach(d => m[d.id] = {...d.data(), _id:d.id}); parts[key] = m;
+      const m = {}, resueltos = [];
+      s.forEach(d => {
+        const p = m[d.id] = {...d.data(), _id:d.id};
+        const intento = avisoManualPendiente(d.id);
+        if (intento && !intento.enCurso && !s.metadata.fromCache && !d.metadata.hasPendingWrites)
+          resueltos.push([intento,p.avisado === true && p.avisadoEn === intento.fecha]);
+      });
+      parts[key] = m;
       S.cache = s.metadata.fromCache; if (!S.cache) S.reintento = false; merge();
+      for (const [intento,guardado] of resueltos) {
+        if (guardado) ofrecerDeshacerCambio(intento.id,datosParaDeshacer(intento.anterior),"Avisado",intento.uid);
+        else toast("No se pudo confirmar el aviso. Puedes volver a intentarlo.",true);
+        terminarAvisoManual(intento,guardado);
+      }
       if (key === "todo" && !S.cache && !s.metadata.hasPendingWrites) alinearContadores(Object.values(m)).catch(e => console.warn("alineación", e.code || e.message));
     }, err("pedidos-" + key)));
   };
@@ -2615,7 +2633,8 @@ function avisoRow(p, modo){
   const cuando = n === null ? "" : n < 0 ? `vencido hace ${-n} d` : n === 0 ? "hoy" : n === 1 ? "mañana" : `en ${n} días`;
   const hace = p.avisadoEn ? Math.floor((Date.now() - Date.parse(p.avisadoEn)) / 86400000) : 0;
   const right = modo === "avisar"
-    ? `<a class="aw" ${atributosWhatsApp(p)} target="_blank" rel="noopener" data-avisar="${esc(p._id)}" title="Avisar por WhatsApp">${I("msg")}</a><button class="ac2" data-ya="${esc(p._id)}" title="Ya le avisé">${I("check")}</button>`
+    ? avisoManualPendiente(p._id) ? `<span class="aday warn">Aviso pendiente</span>`
+      : `<a class="aw" ${atributosWhatsApp(p)} target="_blank" rel="noopener" data-avisar="${esc(p._id)}" title="Avisar por WhatsApp">${I("msg")}</a><button class="ac2" data-ya="${esc(p._id)}" title="Ya le avisé">${I("check")}</button>`
     : modo === "retiro"
     ? `<span class="aday vio">avisado hace ${hace} d</span>`
     : `<span class="aday ${n < 0 ? "err" : "warn"}">${cuando}</span>`;
@@ -2759,6 +2778,7 @@ function bindMain(){
     if (d.act === "mipin") return cambiarMiPin();
     if (d.act === "salir") return confirmar("¿Cerrar sesión?", "", "Cerrar sesión", cerrarCuenta);
     if (d.act === "cuenta") return openCuenta();
+    if ((d.avisar || d.ya) && avisoManualPendiente(d.avisar || d.ya)) { e.preventDefault(); return; }
     if (d.avisar) return abrirAvisoWhatsApp(e,b,() => marcarAvisado(d.avisar));
     if (d.ya) return marcarAvisado(d.ya);
     if (d.recordar) return abrirAvisoWhatsApp(e,b,() => { const n = new Date().toISOString(); cambiar(d.recordar, {avisadoEn:n, recordadoEn:n, posponerHasta:""}, "Recordado"); });
@@ -4641,34 +4661,78 @@ function popupListo(p){
   $("#pw", pop).onclick = e => abrirAvisoWhatsApp(e,e.currentTarget,() => { marcarAvisado(p._id); pop.close(); });
   conectarAvisoManual(pop,p._id);
 }
-function conectarAvisoManual(ventana,id){
-  const boton = $(".aviso-manual",ventana), contenido = ventana.firstElementChild;
-  const etiqueta = $("span",boton), texto = etiqueta.textContent;
-  const cerrar = ventana.close;
-  ventana.close = desdeHistorial => {
-    if (!boton.disabled) return cerrar(desdeHistorial);
-    if (desdeHistorial) navPush();
-  };
-  boton.onclick = async () => {
-    if (boton.disabled) return;
-    boton.disabled = true;
-    etiqueta.textContent = "Guardando…";
-    contenido.inert = true;
-    contenido.setAttribute("aria-busy","true");
-    let guardado;
-    try { guardado = await marcarAvisado(id,{confirmarEnServidor:true}); }
-    finally {
-      contenido.inert = false;
-      contenido.removeAttribute("aria-busy");
-      boton.disabled = false;
-      etiqueta.textContent = texto;
+const avisosManuales = new Map();
+const claveAvisoManual = (uid,id) => uid + "/" + id;
+const avisoManualPendiente = id => avisosManuales.size ? avisosManuales.get(claveAvisoManual(S.uid,id)) : undefined;
+const claveAvisosSesion = uid => "cs-avisos-manuales-" + uid;
+function recuperarAvisosManuales(uid){
+  if (!uid) return;
+  try {
+    for (const intento of JSON.parse(sessionStorage.getItem(claveAvisosSesion(uid)) || "[]")) {
+      const clave = claveAvisoManual(uid,intento.id);
+      if (!avisosManuales.has(clave)) avisosManuales.set(clave,{...intento,uid,esperaLarga:true});
     }
-    if (guardado) ventana.close();
-    else boton.focus({preventScroll:true});
-  };
+  } catch {}
 }
-async function marcarAvisado(id, {confirmarEnServidor = false} = {}){
-  return cambiar(id, {avisado:true, avisadoEn:new Date().toISOString(), avisadoPor:S.me.usuario}, "Avisado", "Error al guardar", {confirmarEnServidor});
+function guardarAvisosManuales(uid){
+  // Firestore conserva la escritura. Esta copia solo conserva su estado visible tras recargar.
+  try {
+    const pendientes = [...avisosManuales.values()].filter(i => i.uid === uid).map(({id,fecha,anterior}) => ({id,fecha,anterior}));
+    if (pendientes.length) sessionStorage.setItem(claveAvisosSesion(uid),JSON.stringify(pendientes));
+    else sessionStorage.removeItem(claveAvisosSesion(uid));
+  } catch {}
+}
+function actualizarAvisoManual(intento,guardado){
+  if (S.uid !== intento.uid) return;
+  for (const ventana of [...NAV.stack]) ventana.actualizarAvisoManual?.(intento.id,guardado);
+  if (S.remerge) S.remerge();
+  else render();
+}
+function terminarAvisoManual(intento,guardado){
+  avisosManuales.delete(claveAvisoManual(intento.uid,intento.id));
+  guardarAvisosManuales(intento.uid);
+  actualizarAvisoManual(intento,guardado);
+}
+function conectarAvisoManual(ventana,id){
+  const boton = $(".aviso-manual",ventana), whatsapp = $("#pw, #d-wa",ventana);
+  const etiqueta = $("span",boton), texto = etiqueta.textContent;
+  ventana.actualizarAvisoManual = (pedido,guardado) => {
+    if (pedido !== id) return;
+    const intento = avisoManualPendiente(id);
+    boton.disabled = !!intento || guardado === true;
+    etiqueta.textContent = guardado ? "Avisado" : intento ? (intento.esperaLarga ? "Aviso pendiente" : "Guardando…") : texto;
+    whatsapp.inert = boton.disabled;
+    if (boton.disabled) whatsapp.setAttribute("aria-disabled","true");
+    else whatsapp.removeAttribute("aria-disabled");
+    if (guardado && NAV.stack.at(-1) === ventana) ventana.close();
+    if (guardado === false && NAV.stack.at(-1) === ventana) boton.focus({preventScroll:true});
+  };
+  ventana.actualizarAvisoManual(id);
+  boton.onclick = () => { if (!boton.disabled) guardarAvisoManual(id); };
+}
+async function guardarAvisoManual(id){
+  const uid = S.uid, p = S.pedidos[id];
+  if (avisoManualPendiente(id) || !p || p.avisado) return;
+  const fecha = new Date().toISOString();
+  const anterior = {avisado:p.avisado ?? null,avisadoEn:p.avisadoEn ?? null,avisadoPor:p.avisadoPor ?? null};
+  const intento = {uid,id,fecha,anterior,enCurso:true};
+  avisosManuales.set(claveAvisoManual(uid,id),intento);
+  guardarAvisosManuales(uid);
+  actualizarAvisoManual(intento);
+  const espera = setTimeout(() => {
+    intento.esperaLarga = true;
+    actualizarAvisoManual(intento);
+  },4000);
+  let guardado = false;
+  try { guardado = await marcarAvisado(id,{confirmarEnServidor:true,fecha}); }
+  finally {
+    clearTimeout(espera);
+    terminarAvisoManual(intento,guardado);
+  }
+}
+async function marcarAvisado(id, {confirmarEnServidor = false, fecha = new Date().toISOString()} = {}){
+  if (!confirmarEnServidor && avisoManualPendiente(id)) return false;
+  return cambiar(id, {avisado:true, avisadoEn:fecha, avisadoPor:S.me.usuario}, "Avisado", "Error al guardar", {confirmarEnServidor});
 }
 /* ===== Sin autocompletado del navegador en ningún campo ===== */
 function sinAutocompletar(root){
@@ -4695,16 +4759,26 @@ function toastUndo(msg, onUndo, ms = 7000, onEnd){
 }
 // Cambia campos de un pedido y ofrece deshacer (vuelve a poner los valores anteriores)
 async function cambiar(id, data, msg, errMsg = "Error al guardar", {confirmarEnServidor = false} = {}){
-  const p = S.pedidos[id] || {}, prev = {};
-  Object.keys(data).forEach(k => {
-    const anterior = p[k] ?? null;
-    prev[k] = !perm().admin && ["listoPor","avisadoPor","editadoPor"].includes(k) && anterior ? S.me.usuario : anterior;
-  });
+  const uid = S.uid, p = S.pedidos[id] || {};
+  const prev = datosParaDeshacer(Object.fromEntries(Object.keys(data).map(k => [k,p[k] ?? null])));
   const guardar = confirmarEnServidor ? fsUpdateDoc : updateDoc;
   try { await guardar(doc(S.db, "pedidos/" + id), {...data,autorAviso:autorAviso()}); }
-  catch(e) { toast(errMsg, true); return false; }
-  toastUndo(msg, () => updateDoc(doc(S.db, "pedidos/" + id), {...prev,autorAviso:autorAviso()}));
+  catch(e) { if (!confirmarEnServidor || S.uid === uid) toast(errMsg, true); return false; }
+  if (!confirmarEnServidor || S.uid === uid) ofrecerDeshacerCambio(id,prev,msg,confirmarEnServidor ? uid : null);
   return true;
+}
+function datosParaDeshacer(prev){
+  const datos = {...prev};
+  if (!perm().admin) for (const campo of ["listoPor","avisadoPor","editadoPor"]) {
+    if (datos[campo]) datos[campo] = S.me.usuario;
+  }
+  return datos;
+}
+function ofrecerDeshacerCambio(id,datos,msg,uid){
+  toastUndo(msg, () => {
+    if (uid && (S.uid !== uid || !S.me?.activo)) throw new Error("Sesión no disponible");
+    return updateDoc(doc(S.db, "pedidos/" + id), {...datos,autorAviso:autorAviso()});
+  });
 }
 // Eliminar con deshacer: el pedido se oculta y se borra de verdad al terminar el aviso
 const BORRAR = {};
