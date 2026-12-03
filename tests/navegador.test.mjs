@@ -908,18 +908,19 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
     // Simula un pedido y una foto ya existentes antes de actualizar las reglas.
     env = await initializeTestEnvironment({projectId,firestore:{host:dbHost,port:Number(dbPort)}});
     const foto = "referencia-historica";
+    const fechaHistorica = "2024-01-15";
     const bytes = await readFile(new URL("icono-192.png",root));
     await env.withSecurityRulesDisabled(async context => {
       const db = context.firestore(), lote = writeBatch(db);
       lote.set(doc(db,"pedidos","pedido-historico"),{
-        tipo:"sublimacion",codigo:"S-0011",creadoPor:"equipoprueba",creadoEn:"2024-01-01",fechaEntrega:"2026-12-04",estado:"pendiente",
+        tipo:"sublimacion",codigo:"S-0011",creadoPor:"equipoprueba",creadoEn:"2024-01-01",fechaEntrega:fechaHistorica,estado:"pendiente",
         tema:"Pedido histórico",nota:"Nota histórica",cliente:{nombre:"Cuenta histórica",telefono:"584120000000"},
         items:[{prenda:"Franela",horma:"Unisex",color:"Fullprint",talla:"M",cant:2}],
         moneda:"USD",precio:5.20,abono:1.00,imagenes:[foto,"foto-inasequible","otra-foto-inasequible"],
         publico:false,lectores:["equipoprueba"],asignados:["adminprueba"],denegados:[]
       });
       lote.set(doc(db,"pedidos","pedido-restringido"),{
-        tipo:"sublimacion",codigo:"S-0012",tema:"Pedido restringido",fechaEntrega:"2026-12-04",
+        tipo:"sublimacion",codigo:"S-0012",tema:"Pedido restringido",fechaEntrega:fechaHistorica,
         creadoPor:"adminprueba",creadoEn:"2024-01-01",estado:"pendiente",items:[],
         cliente:{nombre:"Cuenta restringida",telefono:"584120000000"},publico:false,lectores:["adminprueba"]
       });
@@ -944,7 +945,7 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
     await cel.locator('[data-go="2"]').click();
     await cel.locator("#in-fecha").click();
     const agendaRestringida = cel.getByRole("dialog",{name:"Fecha de entrega"});
-    await visible(agendaRestringida.locator('.dpg:not([inert]) button[data-d="2026-12-04"][aria-label$="1 entrega"]'));
+    await visible(agendaRestringida.locator(`.dpg:not([inert]) button[data-d="${fechaHistorica}"][aria-label$="1 entrega"]`));
     assert.equal(await agendaRestringida.locator(".agrow").count(),1);
     assert.doesNotMatch(await agendaRestringida.innerText(),/Cuenta restringida|Pedido restringido/);
     await pedidosNav(page).click();
