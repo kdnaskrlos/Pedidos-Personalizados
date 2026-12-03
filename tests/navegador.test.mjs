@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "node:test";
 import { chromium, devices } from "playwright-core";
@@ -1170,10 +1172,11 @@ test("preview de Notificaciones sin red, con vistas y estados interactivos", {ti
   } finally { await browser.close(); }
 });
 
-test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada, recuperación y deshacer", {timeout:90000}, async () => {
+test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada, recuperación y deshacer", {timeout:120000}, async () => {
   const {server,url} = await appDePrueba();
   const carpeta = process.env.PEDIDOS_VISTAS_AVISO;
-  let browser, env;
+  const perfil = await mkdtemp(join(tmpdir(),"pedidos-cierre-"));
+  let browser, env, movil;
   try {
     if (carpeta) await mkdir(carpeta,{recursive:true});
     env = await initializeTestEnvironment({projectId,firestore:{host:dbHost,port:Number(dbPort)}});
@@ -1181,10 +1184,24 @@ test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada,
     const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
     browser = await chromium.launch({executablePath,args:["--no-sandbox"]});
     const escritorio = await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
-    const movil = await browser.newContext({...devices["Pixel 7"],reducedMotion:"reduce"});
-    for (const context of [escritorio,movil]) await context.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
-    const pc = await escritorio.newPage(), cel = await movil.newPage();
-    for (const page of [pc,cel]) page.setDefaultTimeout(12000);
+    const soloLocal = r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort();
+    await escritorio.route(/^https?:/,soloLocal);
+    let ventanasWhatsApp = 0;
+    const abrirMovil = async offline => {
+      movil = await chromium.launchPersistentContext(perfil,{
+        ...devices["Pixel 7"],executablePath,args:["--no-sandbox"],reducedMotion:"reduce",offline
+      });
+      await movil.route(/^https?:/,soloLocal);
+      const restauradas = movil.pages();
+      const pagina = await movil.newPage();
+      await Promise.all(restauradas.map(p => p.close()));
+      pagina.on("popup",() => ventanasWhatsApp++);
+      pagina.setDefaultTimeout(12000);
+      return pagina;
+    };
+    const pc = await escritorio.newPage();
+    pc.setDefaultTimeout(12000);
+    let cel = await abrirMovil(false);
     await pc.goto(url);
     await pc.locator("#bn").fill("Admin de avisos");
     await pc.locator("#bu").fill("adminavisos");
@@ -1273,13 +1290,13 @@ test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada,
       if (esPC) await page.locator(".pdback").click();
     }
 
-    const detalle = cel.locator(".pdmd"), manual = detalle.locator(".aviso-manual");
+    let detalle = cel.locator(".pdmd"), manual = detalle.locator(".aviso-manual");
     const red = async activa => cel.evaluate(async activa => {
       const {getFirestore,disableNetwork,enableNetwork} = await import("/sdk/firebase-firestore.js");
       await (activa ? enableNetwork : disableNetwork)(getFirestore());
     },activa);
     const filaAvisos = cel.locator(`.arow[data-open="${id}"]`);
-    const deshacer = cel.getByRole("button",{name:"Deshacer",exact:true});
+    let deshacer = cel.getByRole("button",{name:"Deshacer",exact:true});
     const escrituraLocal = async () => (await cel.waitForFunction(async id => {
       const {getFirestore,getDocFromCache,doc} = await import("/sdk/firebase-firestore.js");
       try {
@@ -1337,7 +1354,7 @@ test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada,
     await visible(cel.getByText("Deshecho",{exact:true}));
     assert.equal((await datos(id)).avisado,false);
 
-    // La recarga conserva la escritura de Firestore y el estado pendiente de la misma pestaña.
+    // Cierra Chromium y arranca otro proceso con el mismo perfil y la red cortada.
     await cel.waitForFunction(() => !!navigator.serviceWorker.controller);
     await cel.reload(); // Carga el SDK a través del worker antes de cortar la conexión.
     await filtrar(cel,"avisar");
@@ -1347,20 +1364,37 @@ test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada,
     await manual.click();
     const fechaRecarga = await escrituraLocal();
     await visible(manual.getByText("Aviso pendiente",{exact:true}));
-    await detalle.locator(".pdback").click();
-    await cel.reload();
+    for (const selector of ["#d-reab","#d-ent"]) {
+      assert.equal(await detalle.locator(selector).isDisabled(),true,selector);
+      await detalle.locator(selector).dispatchEvent("click");
+    }
+    await movil.close();
+    cel = await abrirMovil(true);
+    await cel.goto(url);
+    detalle = cel.locator(".pdmd");
+    manual = detalle.locator(".aviso-manual");
+    deshacer = cel.getByRole("button",{name:"Deshacer",exact:true});
+    assert.equal(await cel.evaluate(() => Object.keys(sessionStorage).some(k => k.startsWith("cs-avisos-manuales-"))),false);
+    await filtrar(cel,"retirar");
+    await oculto(tarjeta(cel,tema));
     await filtrar(cel,"avisar");
     await tarjeta(cel,tema).click();
     await visible(manual.getByText("Aviso pendiente",{exact:true}));
+    for (const selector of ["#d-reab","#d-ent"]) {
+      assert.equal(await detalle.locator(selector).isDisabled(),true,selector);
+      await detalle.locator(selector).dispatchEvent("click");
+    }
     assert.equal(await manual.isDisabled(),true);
+    await manual.dispatchEvent("click");
     assert.equal(await escrituraLocal(),fechaRecarga);
     assert.equal(await deshacer.count(),0);
+    assert.equal((await datos(id)).avisado,false);
     await movil.setOffline(false);
     await visible(deshacer);
     await oculto(detalle);
     await comprobarAvisado(id);
     assert.equal((await datos(id)).avisadoEn,fechaRecarga);
-    assert.equal(movil.pages().length,1);
+    assert.equal(ventanasWhatsApp,0);
     await oculto(cel.locator(`[data-avisar="${id}"]`));
     await filtrar(cel,"retirar");
     await visible(tarjeta(cel,tema));
@@ -1369,6 +1403,8 @@ test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada,
     await tarjeta(cel,tema).click();
     await visible(detalle.getByRole("link",{name:"Recordar",exact:true}));
     await visible(detalle.getByRole("button",{name:"Entregado",exact:true}));
+    assert.equal(await detalle.locator("#d-reab").isEnabled(),true);
+    assert.equal(await detalle.locator("#d-ent").isEnabled(),true);
     assert.equal(await manual.count(),0);
     await comprobarAvisado(id);
 
@@ -1389,6 +1425,8 @@ test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada,
     await oculto(popup);
     await comprobarAvisado(idWA);
   } finally {
+    await movil?.close();
+    await rm(perfil,{recursive:true,force:true});
     await browser?.close();
     await env?.cleanup();
     server.close();

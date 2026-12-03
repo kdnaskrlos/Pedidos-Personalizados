@@ -9,6 +9,8 @@
 - Validación con `npm test`, `npm run test:emuladores` y `npm run test:navegador` en el proyecto ficticio `demo-pedidos-codex`. Chromium verifica las tres opciones, filas, descarga en escritorio, persistencia, deshacer, guardado pendiente, rechazo y reintento. El recorrido de actualización comprueba la reapertura offline, el borrador y la conversión HEIC. WhatsApp usa un destino interceptado y el móvil se prueba con un Pixel 7 emulado. Queda pendiente la comprobación en dispositivos físicos.
 - La revisión del PR #28 permite volver atrás o cerrar la ventana mientras Firestore guarda el aviso. Tras cuatro segundos aparece **Aviso pendiente**. La escritura original sigue en la cola de Firestore y la misma pestaña conserva el estado pendiente incluso al recargar. La prueba suspende la conexión, comprueba la navegación y el bloqueo de un segundo aviso para ese pedido, y verifica el rechazo, el reintento y la confirmación al reconectar. [PR #28](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/28)
 
+- La validación final amplía la prueba a un cierre completo de Chromium y un arranque sin red con el mismo perfil. El seguimiento del aviso pasa a almacenamiento persistente del navegador. **Reabrir** y **Entregado** esperan la resolución del aviso pendiente y se comprueba la sincronización de la escritura original.
+
 ## 2026-12-02 · Restauración de v3.70.12 preparada
 
 - Por decisión del propietario, se recupera el código funcional de `1da18f0fba1e86aeb8965a539b3cc2e9a878efed` sobre el historial de v3.70.18. El worker usa `pedidos-v198` para reemplazar `pedidos-v197` en los dispositivos.
