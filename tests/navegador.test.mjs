@@ -1461,7 +1461,9 @@ test("aviso manual desde Pedido listo y el detalle, con desconexión prolongada,
     const cerrarCopia = copia.getByRole("button",{name:"Cancelar",exact:true});
     if (await cerrarCopia.isVisible()) await cerrarCopia.click();
     await detalleWA.getByRole("button",{name:"Marcar como avisado"}).click();
-    await visible(pc.getByRole("button",{name:"Deshacer",exact:true}));
+    await oculto(detalleWA);
+    const avisoGuardado = pc.locator(".toast.undo").filter({has:pc.getByText("Avisado",{exact:true})});
+    await visible(avisoGuardado.getByRole("button",{name:"Deshacer",exact:true}));
     await comprobarAvisado(idWA);
     await filtrar(pc,"retirar");
     await tarjeta(pc,temaWA).click();
