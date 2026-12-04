@@ -1,0 +1,10 @@
+# Trabajar en Penpot
+
+1. Descarga `resumen-v3.70.19.penpot` y guarda `resumen-v3.70.19-original.penpot` como referencia. Las dos descargas parten del mismo archivo.
+2. En el panel de proyectos de Penpot, abre el menú del proyecto, elige **Importar archivos** y selecciona `resumen-v3.70.19.penpot`. Abre el archivo y localiza **Resumen — Escritorio** y **Resumen — Móvil** en la fila superior. Las ventanas y estados están en las páginas **Calendario y avisos**, **Equipo, prueba y cola** y **Borrador, cuenta y estados**.
+3. Para comprobar la edición, selecciona el contador de **Pendientes** en el panel de capas, cambia su texto y modifica el relleno de una tarjeta. Busca **Modo claro** y **Plus Jakarta Sans** en los recursos locales. Conserva los nombres de las capas en la medida en que te resulte práctico.
+4. Desde el menú del archivo, elige **Exportar archivo de Penpot** y usa el formato nativo `.penpot`. Adjunta el archivo editado a Codex Cloud. Añade cualquier cambio cuyo propósito no se deduzca del diseño, como un nuevo criterio de adaptación o una interacción.
+
+Los SVG de escritorio y móvil contienen vectores, grupos y etiquetas `<text>`. Descárgalos por separado y arrástralos al lienzo si necesitas llevarte sus elementos vectoriales. Probé la importación del SVG móvil en Penpot 2.19.5 y el texto quedó como elementos SVG. Usa el `.penpot` para editar texto nativo y conservar componentes, estilos compartidos, layout y restricciones. El SVG utiliza Plus Jakarta Sans, que debe estar disponible en el editor para visualizarlo con la tipografía de la aplicación. [Importación y exportación oficial](https://help.penpot.app/user-guide/import-export/) · [Fuente](https://github.com/google/fonts/tree/main/ofl/plusjakartasans)
+
+Codex comparará el original con tu exportación y te mostrará las diferencias. Después de tu aprobación implementará los cambios acordados. Impeccable puede evaluar esa implementación y ChatGPT revisará el resultado antes de que autorices la publicación.
