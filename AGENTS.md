@@ -17,6 +17,12 @@ Este archivo guía el trabajo en este repositorio. La referencia de cada entrega
 - Antes de entregar, ejecutar `npm test`, `npm run test:emuladores` y `npm run test:navegador`, verificar GitHub Actions y documentar las limitaciones. Para cambios del shell PWA, verificar transición de caché, reapertura offline y compatibilidad HEIC.
 - Registrar la versión oficial y la candidata por separado. Publicar o fusionar únicamente con autorización del propietario.
 
+## Diseño visual
+
+- Diseñar exclusivamente en modo claro y para escritorio y móvil. La aplicación conserva su modo oscuro hasta que el propietario autorice un cambio de producto.
+- Para traslados a Penpot, reproducir la revisión oficial con datos ficticios. El propietario edita una copia en el navegador y devuelve una exportación `.penpot` manual a Codex Cloud. Conservar la referencia original y la correspondencia con HTML y CSS.
+- Antes de implementar, documentar las diferencias y consultar decisiones de accesibilidad, adaptación responsive o funcionalidad que requieran modificar el diseño entregado. Implementar los cambios que apruebe el propietario. La renovación integral con Impeccable queda pausada. Impeccable puede evaluar una implementación y ChatGPT la revisa antes de solicitar autorización de publicación.
+
 ## Formato permanente de revisión de Codex
 
 - Cada revisión de Codex debe comenzar con un resumen breve y directo, incluso si no hay incidencias.

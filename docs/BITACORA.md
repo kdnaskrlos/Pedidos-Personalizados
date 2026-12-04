@@ -1,5 +1,13 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-03 · Referencia de Resumen para Penpot
+
+- `main` y GitHub Pages coinciden en v3.70.19 (`7c8e2cf`), caché `pedidos-v198`. Se abrió `design/penpot-resumen` para conservar la referencia visual y el flujo de edición manual. [Compilación de Pages](https://github.com/kdnaskrlos/Pedidos-Personalizados/actions/runs/47228132915)
+- El propietario fija modo claro y los perfiles escritorio y móvil como alcance de diseño. Se conserva el selector de tema de la aplicación oficial. El intercambio se hace por importación y exportación manual de `.penpot`.
+- Entrega de referencia `resumen-v3.70.19-original.penpot` y copia de trabajo `resumen-v3.70.19.penpot`, con 26 mesas en cuatro páginas y datos ficticios. SHA-256 de ambas `2a6c8112d4a94d252ffa56b87218b81d3d607ec2c7880b5f77aa75761809d176`. El archivo de correspondencia y el CSV enlazan las capas con los selectores y permiten comparar exportaciones posteriores.
+- Importación y reexportación reales en Penpot 2.19.5. La comparación sin cambios conservó las 7.077 capas. Se detectaron tres ediciones controladas independientes en texto, relleno y trazado. Se compararon las mesas principales y el calendario con sus capturas Chromium a 1440 × 900 y 390 × 844. Pendiente la comprobación en la instancia del propietario.
+- Pasaron 54 pruebas unitarias, 18 en Firestore emulado y 8 de Chromium con `demo-pedidos-codex`. Esta ronda documenta el flujo y conserva la revisión de producción.
+
 ## 2026-12-02 · Candidata v3.70.19
 
 - Base publicada v3.70.12 restaurada en `993c844`. La ventana **¡Pedido listo!** queda más compacta y permite abrir WhatsApp, aplazar el aviso o registrarlo manualmente.
