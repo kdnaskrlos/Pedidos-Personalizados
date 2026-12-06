@@ -3,7 +3,8 @@
 ## 2026-12-06 · Candidata v3.70.25
 
 - Base v3.70.24 en `d51770e`. Se elimina el espaciado residual del número de pedido y el posicionamiento absoluto del estado. El título y el estado móvil quedan alineados a la izquierda, con el bloque y los botones centrados en el mismo eje vertical. En escritorio se conserva la pastilla.
-- Se añade una comprobación geométrica del encabezado en la prueba de navegador existente. La captura PNG, la lógica de compartir y Firebase permanecen intactos. El shell se refresca en `pedidos-v198`.
+- Escritorio: botón de copiar PNG directamente al portapapeles, sin ventana ni aviso emergente. Un check verde durante 1,8 segundos confirma la copia; un aspa roja temporal señala un fallo. Móvil conserva Compartir.
+- Se añade una comprobación geométrica del encabezado y de copia directa (éxito, error y restauración del icono) en la prueba de navegador existente. La captura PNG y Firebase permanecen intactos. El shell se refresca en `pedidos-v198`.
 
 ## 2026-12-06 · Candidata v3.70.24
 
