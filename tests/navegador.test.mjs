@@ -1020,7 +1020,7 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
     assert.equal(await cel.locator(".pdmd").count(),0);
     entrada.searchParams.set("aviso","pedido-historico");
     await cel.goto(entrada.href);
-    await visible(cel.locator(".pdmd").getByText("PEDIDO S-0011"));
+    await visible(cel.locator(".pdmd .pdtema").getByText("Pedido histórico",{exact:true}));
     assert.equal(new URL(cel.url()).search,"");
     const uidAdmin = await page.evaluate(() => JSON.parse(localStorage.getItem("cs-arranque")).uid);
     const admin = env.authenticatedContext(uidAdmin).firestore();
