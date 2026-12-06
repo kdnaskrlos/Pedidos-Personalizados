@@ -682,9 +682,9 @@ table.mx{border-collapse:collapse;width:100%;font-size:13px}
   .pdhead-actions{flex-direction:column;align-items:flex-end;gap:4px}
   .pdshare{order:-1}
 }
-.pdst{flex:none;font-size:12px;font-weight:700;border-radius:99px;padding:4px 11px;background:var(--accent-soft);color:var(--accent)}
-.pdst.listo{background:color-mix(in srgb,var(--t-info) 12%,var(--surface));color:var(--t-info)}
-.pdst.entregado{background:var(--surface-2);color:var(--muted)}
+:is(.pdst,.pdst-movil){flex:none;font-size:12px;font-weight:700;border-radius:99px;padding:4px 11px;background:var(--accent-soft);color:var(--accent)}
+:is(.pdst,.pdst-movil).listo{background:color-mix(in srgb,var(--t-info) 12%,var(--surface));color:var(--t-info)}
+:is(.pdst,.pdst-movil).entregado{background:var(--surface-2);color:var(--muted)}
 .pdb{padding:16px;gap:14px}
 .pdcard{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .pdcard hr{border:0;border-top:1px solid var(--line);margin:0}
@@ -805,7 +805,7 @@ table.mx{border-collapse:collapse;width:100%;font-size:13px}
 .oc2-due.vio,.aday.vio{border-color:#d9c9fb;background:#f3eefe;color:var(--t-violet)}
 .pddate.vio{background:#f3eefe;border-color:#d9c9fb}
 .pddate.vio .pdrel,.pddate.vio .pdcal small{color:var(--t-violet)}
-.pdst.vio{background:color-mix(in srgb,var(--t-violet) 12%,var(--surface));color:var(--t-violet)}
+:is(.pdst,.pdst-movil).vio{background:color-mix(in srgb,var(--t-violet) 12%,var(--surface));color:var(--t-violet)}
 @media(max-width:760px){
   .pdhead-actions .pdst{visibility:hidden}
   .pdt .pdst-movil{display:block;position:absolute;top:100%;left:0;padding:0;border:0;border-radius:0;background:none}
@@ -4826,7 +4826,7 @@ function openDetail(id){
       <button class="pdback" data-close aria-label="Volver">${I("back")}</button>
       <div class="pdt">
         <h2>${T.label.toUpperCase()}</h2>
-        <span class="pdst pdst-movil ${claseEstado}">${estTxt}</span>
+        <span class="pdst-movil ${claseEstado}">${estTxt}</span>
       </div>
       <div class="pdhead-actions">
         <span class="pdst ${claseEstado}">${estTxt}</span>
