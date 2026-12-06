@@ -702,10 +702,10 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
           registro.active !== window.workerAnterior;
       });
       const html = await tab.evaluate(async () => (await (await caches.open("pedidos-v198")).match("/index.html")).text());
-      assert.match(html,/const VERSION = "v3\.70\.20"/);
+      assert.match(html,/const VERSION = "v3\.70\.21"/);
       await contexto.setOffline(true);
-      await tab.goto(url + "/?actualizacion=37020");
-      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.20");
+      await tab.goto(url + "/?actualizacion=37021");
+      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.21");
     }
     await cel.locator('[data-act="nuevo"]:visible').first().click();
     await cel.locator("#dok").click();
@@ -1711,9 +1711,45 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
       await page.goto(url);
       const orden = page.getByRole("combobox",{name:"Ordenar pedidos"});
-      await visible(orden);
-      assert.equal(await orden.inputValue(),"habitual");
-      assert.deepEqual(await orden.locator("option").allTextContents(),["Orden habitual","Más antiguos primero","Más recientes primero"]);
+      const botonOrden = page.getByRole("button",{name:"Ordenar pedidos",exact:true});
+      const dialogoOrden = page.getByRole("dialog",{name:"Ordenar pedidos"});
+      const nombresOrden = {habitual:"Orden habitual",antiguos:"Más antiguos primero",recientes:"Más recientes primero"};
+      const opcionOrden = valor => dialogoOrden.getByRole("button",{name:nombresOrden[valor],exact:true});
+      const elegirOrden = async valor => {
+        if (!opciones.isMobile) return orden.selectOption(valor);
+        await botonOrden.click();
+        await opcionOrden(valor).click();
+        await oculto(dialogoOrden);
+      };
+      if (opciones.isMobile) {
+        await visible(botonOrden);
+        await oculto(orden);
+        await page.setViewportSize({width:320,height:720});
+        const barra = await page.locator(".pedido-busqueda").evaluate(el => {
+          const buscar = el.querySelector(".search").getBoundingClientRect();
+          const boton = el.querySelector("#pedido-orden-movil").getBoundingClientRect();
+          return {mismaFila:Math.abs(buscar.top + buscar.height / 2 - boton.top - boton.height / 2) < 1,
+            cabe:buscar.right < boton.left && boton.right <= innerWidth,anchoBoton:boton.width};
+        });
+        assert.deepEqual(barra,{mismaFila:true,cabe:true,anchoBoton:44});
+        await botonOrden.click();
+        await visible(dialogoOrden);
+        const caja = await dialogoOrden.boundingBox();
+        assert.ok(caja.x >= 0 && caja.x + caja.width <= 320);
+        assert.deepEqual(await dialogoOrden.locator(".pk").allTextContents(),Object.values(nombresOrden));
+        assert.equal(await opcionOrden("habitual").getAttribute("aria-pressed"),"true");
+        assert.equal(await opcionOrden("habitual").locator("svg").count(),1);
+        assert.equal(await opcionOrden("antiguos").locator("svg").count(),0);
+        await dialogoOrden.getByRole("button",{name:"Cerrar",exact:true}).click();
+        await oculto(dialogoOrden);
+        assert.equal(await page.evaluate(() => localStorage.getItem("cs-orden-pedidos")),null);
+        await page.setViewportSize(opciones.viewport);
+      } else {
+        await visible(orden);
+        await oculto(botonOrden);
+        assert.equal(await orden.inputValue(),"habitual");
+        assert.deepEqual(await orden.locator("option").allTextContents(),Object.values(nombresOrden));
+      }
       const comprobarOrden = esperado => page.waitForFunction(codigos => {
         const columnas = [...document.querySelectorAll(".col")].filter(col => col.offsetWidth);
         return columnas.length && columnas.every(col =>
@@ -1723,7 +1759,7 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       const antiguos = ["Antiguo","Nuevo","Inválido","Sin fecha"];
       const recientes = ["Nuevo","Antiguo","Inválido","Sin fecha"];
       await comprobarOrden(habitual);
-      await orden.selectOption("antiguos");
+      await elegirOrden("antiguos");
       for (const filtro of ["pendientes","avisar","retirar","entregados"]) {
         await page.locator(`[data-filtro="${filtro}"]`).click();
         for (const tipo of ["personalizado","sublimacion"]) {
@@ -1734,13 +1770,19 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       }
       await page.locator('[data-filtro="pendientes"]').click();
       await page.getByRole("textbox",{name:"Buscar pedidos"}).fill("Muestra entregados");
-      await orden.selectOption("recientes");
+      await elegirOrden("recientes");
       await comprobarOrden(recientes);
       await visible(page.locator(".oc2:visible").filter({hasText:"Muestra entregados"}).first());
       await page.reload();
-      assert.equal(await orden.inputValue(),"recientes");
+      if (opciones.isMobile) {
+        await botonOrden.click();
+        assert.equal(await opcionOrden("recientes").getAttribute("aria-pressed"),"true");
+        assert.equal(await opcionOrden("recientes").locator("svg").count(),1);
+        await page.keyboard.press("Escape");
+        await oculto(dialogoOrden);
+      } else assert.equal(await orden.inputValue(),"recientes");
       await comprobarOrden(recientes);
-      await orden.selectOption("habitual");
+      await elegirOrden("habitual");
       await comprobarOrden(habitual);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 

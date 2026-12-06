@@ -1,5 +1,10 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-06 · Candidata v3.70.21
+
+- Base publicada **v3.70.20** en `106ca72`. En Pedidos móvil, el botón de orden comparte fila con la búsqueda y abre un diálogo con las tres opciones. La marca de verificación indica la opción activa. Elegir una opción aplica el orden y cierra el diálogo. Cerrar conserva la preferencia.
+- El selector de escritorio conserva su presentación. El shell de la PWA se actualiza en `pedidos-v198`. La comprobación en dispositivos físicos queda pendiente.
+
 ## 2026-12-06 · Candidata v3.70.20
 
 - Base de trabajo `e1a32f0` de v3.70.19. La referencia oficial solicitada para la revisión conjunta es v3.70.12 (`993c844`). GitHub Pages ya sirve v3.70.19 y el PR #28 figura fusionado. [PR #28](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/28) · [Comparación conjunta desde v3.70.12](https://github.com/kdnaskrlos/Pedidos-Personalizados/compare/993c844...codex/v3.70.20-orden-avisos)
