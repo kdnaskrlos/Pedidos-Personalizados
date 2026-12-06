@@ -1,5 +1,11 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-06 · Candidata v3.70.25
+
+- Base v3.70.24 en `d51770e`. Se elimina el espaciado residual del número de pedido y el posicionamiento absoluto del estado. El título y el estado móvil quedan alineados a la izquierda, con el bloque y los botones centrados en el mismo eje vertical. En escritorio se conserva la pastilla.
+- Escritorio: botón de copiar PNG directamente al portapapeles, sin ventana ni aviso emergente. Un check verde durante 1,8 segundos confirma la copia; un aspa roja temporal señala un fallo. Móvil conserva Compartir.
+- Se añade una comprobación geométrica del encabezado y de copia directa (éxito, error y restauración del icono) en la prueba de navegador existente. La captura PNG y Firebase permanecen intactos. El shell se refresca en `pedidos-v198`.
+
 ## 2026-12-06 · Candidata v3.70.24
 
 - Base v3.70.23 en `b1256ed`. Compartir prepara en segundo plano una captura de `.pdb` con sus estilos y referencias. Se excluyen cabecera, historial, pie y controles interactivos.
