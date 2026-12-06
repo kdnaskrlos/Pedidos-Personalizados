@@ -702,10 +702,10 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
           registro.active !== window.workerAnterior;
       });
       const html = await tab.evaluate(async () => (await (await caches.open("pedidos-v198")).match("/index.html")).text());
-      assert.match(html,/const VERSION = "v3\.70\.19"/);
+      assert.match(html,/const VERSION = "v3\.70\.20"/);
       await contexto.setOffline(true);
-      await tab.goto(url + "/?actualizacion=37019");
-      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.19");
+      await tab.goto(url + "/?actualizacion=37020");
+      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.20");
     }
     await cel.locator('[data-act="nuevo"]:visible').first().click();
     await cel.locator("#dok").click();
@@ -751,7 +751,11 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
       for (const id of ids) {
         await tab.locator('[data-view="resumen"]:visible').first().click();
         await tab.locator(`[data-aviso="${id}"]`).click();
-        await comprobarAncla(tab,id);
+        if (id === "aviso-proximos") await comprobarAncla(tab,id);
+        else {
+          await visible(tab.locator("#aviso-proximos"));
+          assert.equal(await tab.locator("#aviso-vencidos").count(),0);
+        }
       }
       await pedidosNav(tab).click();
     }
@@ -1666,6 +1670,135 @@ test("pedidos de 10, 30, 50 y 100 partidas en escritorio y móvil", {timeout:260
   }
 });
 
+test("ordena por registro en ambos tipos y muestra solo las secciones con avisos", {timeout:45000}, async () => {
+  const {server,url} = await appDePrueba(`
+    const tipos = ["personalizado","sublimacion"];
+    const estados = [["pendientes","pendiente",false],["avisar","listo",false],["retirar","listo",true],["entregados","entregado",true]];
+    const pedido = (id,tipo,grupo,estado,avisado) => ({
+      _id:id,tipo,estado,avisado,tema:"Muestra " + grupo,cliente:{nombre:"Cliente ficticio"},items:[]
+    });
+    Object.assign(S,{me:{activo:true,rol:"admin",usuario:"ana"},view:"pedidos",online:false});
+    for (const tipo of tipos) for (const [grupo,estado,avisado] of estados) {
+      for (const [codigo,creadoEn,fechaEntrega] of [
+        ["Nuevo","2024-01-01T02:00:00-05:00","2025-01-03"],
+        ["Inválido","2024-02-30","2025-01-01"],
+        ["Antiguo","2024-01-01T03:00:00Z","2025-01-04"],
+        ["Sin fecha",undefined,"2025-01-02"]
+      ]) {
+        const id = tipo + "-" + grupo + "-" + codigo;
+        S.pedidos[id] = {...pedido(id,tipo,grupo,estado,avisado),codigo,creadoEn,fechaEntrega,entregadoEn:fechaEntrega};
+      }
+    }
+    window.mostrarAvisos = (...grupos) => {
+      const dia = hoy => ymd(new Date(Date.now() + hoy * 86400000));
+      const avisos = {
+        avisar:pedido("avisar","personalizado","avisar","listo",false),
+        retiro:{...pedido("retiro","personalizado","retiro","listo",true),avisadoEn:"2024-01-01"},
+        vencidos:{...pedido("vencidos","sublimacion","vencidos","pendiente",false),fechaEntrega:dia(-1)},
+        proximos:{...pedido("proximos","sublimacion","proximos","pendiente",false),fechaEntrega:dia(0)},
+        revision:{...pedido("revision","personalizado","revisión","entregado",true),revisar:true,revisarEn:new Date().toISOString()}
+      };
+      S.pedidos = Object.fromEntries(grupos.map(grupo => [grupo,avisos[grupo]]));
+      render();
+    };
+    render();
+  `);
+  const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
+  const navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
+  try {
+    for (const opciones of [{viewport:{width:1280,height:900}},devices["Pixel 7"]]) {
+      const page = await navegador.newPage({...opciones,reducedMotion:"reduce"});
+      await page.route(/^https?:/,r => new URL(r.request().url()).hostname === "127.0.0.1" ? r.continue() : r.abort());
+      await page.goto(url);
+      const orden = page.getByRole("combobox",{name:"Ordenar pedidos"});
+      await visible(orden);
+      assert.equal(await orden.inputValue(),"habitual");
+      assert.deepEqual(await orden.locator("option").allTextContents(),["Orden habitual","Más antiguos primero","Más recientes primero"]);
+      const comprobarOrden = esperado => page.waitForFunction(codigos => {
+        const columnas = [...document.querySelectorAll(".col")].filter(col => col.offsetWidth);
+        return columnas.length && columnas.every(col =>
+          [...col.querySelectorAll(".oc2-code")].map(el => el.textContent).join("|") === codigos.join("|"));
+      },esperado);
+      const habitual = ["Inválido","Sin fecha","Nuevo","Antiguo"];
+      const antiguos = ["Antiguo","Nuevo","Inválido","Sin fecha"];
+      const recientes = ["Nuevo","Antiguo","Inválido","Sin fecha"];
+      await comprobarOrden(habitual);
+      await orden.selectOption("antiguos");
+      for (const filtro of ["pendientes","avisar","retirar","entregados"]) {
+        await page.locator(`[data-filtro="${filtro}"]`).click();
+        for (const tipo of ["personalizado","sublimacion"]) {
+          const tab = page.locator(`[data-tab="${tipo}"]`);
+          if (await tab.isVisible()) await tab.click();
+          await comprobarOrden(antiguos);
+        }
+      }
+      await page.locator('[data-filtro="pendientes"]').click();
+      await page.getByRole("textbox",{name:"Buscar pedidos"}).fill("Muestra entregados");
+      await orden.selectOption("recientes");
+      await comprobarOrden(recientes);
+      await visible(page.locator(".oc2:visible").filter({hasText:"Muestra entregados"}).first());
+      await page.reload();
+      assert.equal(await orden.inputValue(),"recientes");
+      await comprobarOrden(recientes);
+      await orden.selectOption("habitual");
+      await comprobarOrden(habitual);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+      await page.evaluate(() => window.mostrarAvisos("revision"));
+      await page.locator('[data-view="resumen"]:visible').click();
+      await page.locator('[data-tile="revisar"]').click();
+      const main = page.locator("main");
+      const vacio = main.getByText("No hay avisos pendientes",{exact:true});
+      const respaldo = main.getByRole("button",{name:/Aún no tienes respaldos/});
+      const revision = main.getByRole("button",{name:/1 pedido editado por el equipo/});
+      await visible(vacio);
+      await visible(respaldo);
+      await visible(revision);
+      for (const [aviso,titulo] of [[respaldo,"Respaldo de datos"],[revision,"Cambios del equipo"]]) {
+        await aviso.click();
+        const dialogo = page.locator(".ov").filter({has:page.getByRole("heading",{name:titulo,exact:true})});
+        await visible(dialogo);
+        await dialogo.locator("[data-close]").click();
+        await oculto(dialogo);
+      }
+      const secciones = main.locator(".asec");
+      assert.equal(await secciones.count(),0);
+      const nombres = ["Por avisar al cliente","Avisados sin retirar","Entregas vencidas","Se entregan pronto"];
+      const grupos = ["avisar","retiro","vencidos","proximos"];
+      for (const [i,grupo] of grupos.entries()) {
+        await page.evaluate(grupo => window.mostrarAvisos("revision",grupo),grupo);
+        await visible(main.getByRole("heading",{name:nombres[i] + " 1",exact:true}));
+        assert.equal(await secciones.count(),1);
+        assert.equal(await vacio.count(),0);
+        await visible(respaldo);
+        await visible(revision);
+      }
+      await page.evaluate(grupos => window.mostrarAvisos(...grupos),grupos);
+      await page.waitForFunction(() => document.querySelectorAll(".asec").length === 4);
+      for (const id of ["aviso-vencidos","aviso-proximos"]) {
+        await page.locator('[data-view="resumen"]:visible').click();
+        await page.locator(`[data-aviso="${id}"]`).click();
+        await comprobarAncla(page,id);
+      }
+      await page.evaluate(() => window.mostrarAvisos());
+      await visible(vacio);
+      assert.equal(await secciones.count(),0);
+      assert.equal(await revision.count(),0);
+      await visible(respaldo);
+      await page.evaluate(() => {
+        localStorage.setItem("cs-respaldo-ultimo",JSON.stringify({en:new Date().toISOString()}));
+        window.mostrarAvisos();
+      });
+      await oculto(respaldo);
+      assert.equal((await main.innerText()).trim(),"No hay avisos pendientes");
+      await page.close();
+    }
+  } finally {
+    await navegador.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
 test("issue 13: búsqueda, detalle, visor y PNG con datos ficticios", {timeout:45000}, async () => {
   const {server,url} = await appDePrueba(`
     const partidas = [
@@ -1744,6 +1877,7 @@ test("issue 13: búsqueda, detalle, visor y PNG con datos ficticios", {timeout:4
 
       const detalle = page.locator(".pdmd");
       await page.locator(".oc2:visible").filter({hasText:"Festival Aurora"}).click();
+      assert.equal(await detalle.locator(".drow2 > button").first().getAttribute("id"),"d-del");
       assert.match(await detalle.locator(".pdit li").nth(3).innerText(),/Adulto uno.*\n.*59\.91\s*\nc\/u:.*19\.97/s);
       await detalle.getByRole("button",{name:"Volver"}).click();
       await pendientes.click();
