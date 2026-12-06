@@ -1,5 +1,11 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-06 · Candidata v3.70.24
+
+- Base v3.70.23 en `b1256ed`. Compartir prepara en segundo plano una captura de `.pdb` con sus estilos y referencias. Se excluyen cabecera, historial, pie y controles interactivos.
+- En móvil compatible se abre la hoja nativa. En escritorio hay acciones de compartir, copiar o guardar según el navegador. Si una preparación agota la activación, se puede volver a pulsar al terminar.
+- La captura y la descarga se verifican en Chromium con datos ficticios. Web Share se simula y queda pendiente su validación física. [Ejemplos](../demo/v37024/)
+
 ## 2026-12-06 · Candidata v3.70.23
 
 - Base publicada **v3.70.22** en `9f09f99`. El encabezado del detalle ofrece **Compartir pedido** en escritorio y móvil.
