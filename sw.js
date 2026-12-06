@@ -1,6 +1,6 @@
 // Permite instalar la app y abrirla al instante, con o sin internet.
 // La cola de pedidos usa IndexedDB y las lecturas guardadas usan la caché de Firebase.
-// Shell v3.70.19, revisión de cierre sin conexión. La instalación refresca index.html en la caché existente.
+// Shell v3.70.19, papelera primero en el detalle. La instalación refresca index.html en la caché existente.
 importScripts("./notificaciones-almacen.js");
 const CACHE = "pedidos-v198"; // El shell de v3.70.20 reutiliza la caché de v3.70.19.
 const LIBS = "libs-v1"; // Firebase y la fuente: archivos con versión fija, se guardan una vez

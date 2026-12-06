@@ -16,3 +16,10 @@ Este archivo guía el trabajo en este repositorio. La referencia de cada entrega
 - Para cambios de rendimiento, conservar la referencia reproducible, repetir ambas versiones con las mismas condiciones y distinguir simulaciones, emuladores y dispositivos físicos.
 - Antes de entregar, ejecutar `npm test`, `npm run test:emuladores` y `npm run test:navegador`, verificar GitHub Actions y documentar las limitaciones. Para cambios del shell PWA, verificar transición de caché, reapertura offline y compatibilidad HEIC.
 - Registrar la versión oficial y la candidata por separado. Publicar o fusionar únicamente con autorización del propietario.
+
+## Formato permanente de revisión de Codex
+
+- Cada revisión de Codex debe comenzar con un resumen breve y directo, incluso si no hay incidencias.
+- Indicar la versión o PR revisado, los cambios principales, el resultado de las pruebas y GitHub Actions, los problemas o bloqueos detectados (o indicar que no se detectaron) y el estado de publicación: apto, no apto, pendiente o publicado.
+- Si hay un bloqueo, explicar brevemente qué debe corregirse. Ampliar el análisis únicamente cuando sea necesario o el propietario lo solicite.
+- No confundir la aptitud técnica para publicar con la autorización del propietario, ni afirmar que una versión está publicada sin verificarlo.
