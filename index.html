@@ -122,6 +122,9 @@ button.pill:hover{border-color:var(--ink)}
 .lk:hover{text-decoration:underline}
 
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.pedido-busqueda{display:flex;flex:1 1 390px;align-items:center;gap:8px;min-width:0}
+.pedido-busqueda .pedido-orden{width:auto;min-height:38px;font-size:12px}
+.pedido-busqueda .pedido-orden:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .search{flex:1;min-width:220px;max-width:520px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface-2);border-radius:9px;padding:0 11px;color:var(--muted)}
 .search>svg{flex:none}
 .search input{flex:1;min-width:0;border:0;outline:0;background:none;padding:9px 0;color:var(--ink);font-weight:600}
@@ -1161,6 +1164,9 @@ html,body{overflow-x:clip}
   .toolbar .seg button{padding:8px 2px;font-size:11.5px;white-space:nowrap;border-left:0}
   .toolbar .seg button+button{border-left:1px solid var(--line)}
   .toolbar .search{min-width:0;max-width:none;width:100%}
+  .pedido-busqueda{flex-basis:100%;flex-wrap:wrap;justify-content:flex-end}
+  .pedido-busqueda .search{flex-basis:150px}
+  .pedido-busqueda .pedido-orden{min-height:44px}
   .d-only{display:none}
   .nav.m-only{display:flex}
   .m-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
@@ -1241,7 +1247,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.19";
+const VERSION = "v3.70.20";
 /* ================= Utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1411,11 +1417,24 @@ const ccOf = e => { const m = PAISES.filter(p => p.c && String(e || "").startsWi
 const prettyPhone = e => { const r = parsePhone("+" + e, ""); return r.ok ? r.pretty : "+" + e; };
 
 /* ================= Estado ================= */
+const ordenesPedidos = {
+  habitual:"Orden habitual",
+  antiguos:"Más antiguos primero",
+  recientes:"Más recientes primero"
+};
+const claveOrdenPedidos = "cs-orden-pedidos";
+function leerOrdenPedidos(){
+  try {
+    const orden = localStorage.getItem(claveOrdenPedidos);
+    if (Object.hasOwn(ordenesPedidos, orden)) return orden;
+  } catch {}
+  return "habitual";
+}
 const S = {
   app:null, auth:null, db:null,
   sistema:undefined, me:null, uid:null,
   pedidos:{}, clientes:{}, usuarios:{}, cfgRaw:null,
-  online:navigator.onLine, view:"resumen", tab:"personalizado", filtro:"pendientes", q:"",
+  online:navigator.onLine, view:"resumen", tab:"personalizado", filtro:"pendientes", q:"", ordenPedidos:leerOrdenPedidos(),
   unsubs:[], installEvt:null
 };
 const cfg = () => {
@@ -1831,6 +1850,7 @@ function alertas(){
     retiro: l.filter(p => p.estado === "listo" && p.avisado && p.avisadoEn && (Date.now() - Date.parse(p.avisadoEn)) / 86400000 >= cfg().diasRetiro && !(p.posponerHasta && daysUntil(p.posponerHasta) > 0)).sort((a, b) => String(a.avisadoEn).localeCompare(b.avisadoEn))
   };
 }
+const totalAvisos = a => a.vencidos.length + a.proximos.length + a.avisar.length + a.retiro.length;
 let renderQ = false;
 // Copia local para abrir la app al instante; se actualiza sola mientras se usa
 const ARR = "cs-arranque";
@@ -1895,7 +1915,7 @@ function doRender(){
   if (S.view !== "ajustes") S.lopen = null; // al salir de Ajustes, las opciones vuelven a verse contraídas // al salir de Equipo, los usuarios vuelven a verse compactos
   if (!S.me || !S.me.activo) return;
   const pr = perm(), a = alertas(), c = cfg();
-  const nAv = a.vencidos.length + a.proximos.length + a.avisar.length + a.retiro.length;
+  const nAv = totalAvisos(a);
   const focusId = document.activeElement && document.activeElement.id;
   const sc = scrollY;
   const nav = (v, ic, t, n) => `<button class="nav" data-view="${v}" aria-current="${S.view === v}">${I(ic)}${t}${n ? `<span class="bdg">${n}</span>` : ""}</button>`;
@@ -1922,7 +1942,6 @@ function doRender(){
     </div>
     <main class="main">
       ${S.view === "resumen" || S.view === "pedidos" ? pendientesHTML() : ""}
-      ${pr.admin && S.view === "avisos" && revisarList().length ? `<button class="revbar" data-act="revisar">${I("edit")}<span><b>${revisarList().length}</b> pedido${revisarList().length === 1 ? "" : "s"} editado${revisarList().length === 1 ? "" : "s"} por el equipo</span><em>Ver</em></button>` : ""}
       ${S.view === "avisos" ? viewAvisos(a) : S.view === "pedidos" ? viewPedidos(a, pr) : S.view === "equipo" && pr.admin ? viewEquipo() : S.view === "ajustes" && pr.admin ? viewAjustes() : viewResumen(a, pr)}
     </main>
   </div>`;
@@ -1939,6 +1958,7 @@ function doRender(){
   }
   S._vistaAnt = S.view;
   if (focusId) { const el = document.getElementById(focusId); if (el && el.tagName === "INPUT") { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch(e) {} } }
+  if (focusId === "pedido-orden") $("#pedido-orden")?.focus({preventScroll:true});
   bindMain();
 }
 
@@ -1955,6 +1975,12 @@ function autoTab(){
   if (!tipos.length) return;
   S.tab = tipos.find(t => filtrar(t).length) || tipos[0];
 }
+function fechaRegistro(valor){
+  if (typeof valor !== "string" || !/^\d{4}-\d{2}-\d{2}(?:T|$)/.test(valor)) return NaN;
+  const dia = valor.slice(0, 10);
+  const fecha = new Date(dia);
+  return Number.isFinite(+fecha) && fecha.toISOString().slice(0, 10) === dia ? Date.parse(valor) : NaN;
+}
 function filtrar(tipo){
   let l = pedidosList().filter(p => p.tipo === tipo && matchQ(p, S.q));
   const f = S.q ? "" : S.filtro; // al buscar, se busca en todos los apartados
@@ -1963,6 +1989,13 @@ function filtrar(tipo){
   if (f === "listos") l = l.filter(p => p.estado === "listo");
   if (f === "retirar") l = l.filter(p => p.estado === "listo" && p.avisado);
   if (f === "entregados") l = l.filter(p => p.estado === "entregado");
+  if (S.ordenPedidos !== "habitual") {
+    const direccion = S.ordenPedidos === "antiguos" ? 1 : -1;
+    return l.map(pedido => {
+      const fecha = fechaRegistro(pedido.creadoEn);
+      return {pedido, clave:Number.isFinite(fecha) ? fecha * direccion : Infinity};
+    }).sort((a, b) => a.clave === b.clave ? 0 : a.clave - b.clave).map(({pedido}) => pedido);
+  }
   const key = p => (p.fechaEntrega || "9999") + (p.urgente ? "0" : "1");
   l.sort((a, b) => f === "entregados" ? String(b.entregadoEn || "").localeCompare(a.entregadoEn || "") : key(a).localeCompare(key(b)));
   return l;
@@ -2337,8 +2370,13 @@ function viewPedidos(a, pr){
   return `
     <div class="hello"><h1>Pedidos</h1><span class="date">${I("list")}${pedidosList().length} pedido${pedidosList().length === 1 ? "" : "s"} en total</span></div>
     <div class="toolbar">
-      <div class="search">${I("search")}<input id="q" aria-label="Buscar pedidos" placeholder="Buscar cliente, código o diseño" value="${esc(S.q)}" autocomplete="off">
-        <button type="button" class="search-clear" aria-label="Limpiar búsqueda" ${S.q ? "" : "hidden"}>${I("x")}</button></div>
+      <div class="pedido-busqueda">
+        <div class="search">${I("search")}<input id="q" aria-label="Buscar pedidos" placeholder="Buscar cliente, código o diseño" value="${esc(S.q)}" autocomplete="off">
+          <button type="button" class="search-clear" aria-label="Limpiar búsqueda" ${S.q ? "" : "hidden"}>${I("x")}</button></div>
+        <select id="pedido-orden" class="inp pedido-orden" aria-label="Ordenar pedidos">
+          ${Object.entries(ordenesPedidos).map(([orden, texto]) => `<option value="${orden}" ${S.ordenPedidos === orden ? "selected" : ""}>${texto}</option>`).join("")}
+        </select>
+      </div>
       <div class="seg">${fl.map(([k, t]) => `<button data-filtro="${k}" aria-pressed="${!S.q && S.filtro === k}">${t}</button>`).join("")}</div>
     </div>
     ${tipos.length > 1 ? `<div class="tipotabs">${tipos.map(t => `<button style="--c:${TIPOS[t].c}" data-tab="${t}" aria-pressed="${S.tab === t}">${(TIPOS[t].corto || TIPOS[t].label).toUpperCase()} · ${filtrar(t).length}</button>`).join("")}</div>` : ""}
@@ -2660,9 +2698,12 @@ function enfocarAviso(id){
   titulo.scrollIntoView({block:"start"});
 }
 function viewAvisos(a){
-  const sec = (c, ic, t, l, modo, id) => `<div class="asec" style="--c:${c}"><h2 class="sec"${id ? ` id="${id}" tabindex="-1"` : ""}>${I(ic)}${t} <small>${l.length}</small></h2>${l.length ? `<div class="alist">${l.map(p => avisoRow(p, modo)).join("")}</div>` : `<div class="aempty">Nada por aquí</div>`}</div>`;
+  if (!totalAvisos(a)) return `<div class="aempty">No hay avisos pendientes</div>`;
+  const sec = (c, ic, t, l, modo, id) => l.length ? `<div class="asec" style="--c:${c}"><h2 class="sec"${id ? ` id="${id}" tabindex="-1"` : ""}>${I(ic)}${t} <small>${l.length}</small></h2><div class="alist">${l.map(p => avisoRow(p, modo)).join("")}</div></div>` : "";
+  const revision = perm().admin ? revisarList().length : 0;
   const rv = respaldoPendiente();
-  return `${rv ? `<button class="revbar resp" data-act="respaldo">${I("shield")}<span>${rv}</span><em>Respaldar</em></button>` : ""}<div class="hello"><h1>Avisos</h1><span class="date">${I("bell")}Entregas con ${cfg().dias} día${cfg().dias == 1 ? "" : "s"} de anticipación</span></div>
+  return `${revision ? `<button class="revbar" data-act="revisar">${I("edit")}<span><b>${revision}</b> pedido${revision === 1 ? "" : "s"} editado${revision === 1 ? "" : "s"} por el equipo</span><em>Ver</em></button>` : ""}
+    ${rv ? `<button class="revbar resp" data-act="respaldo">${I("shield")}<span>${rv}</span><em>Respaldar</em></button>` : ""}<div class="hello"><h1>Avisos</h1><span class="date">${I("bell")}Entregas con ${cfg().dias} día${cfg().dias == 1 ? "" : "s"} de anticipación</span></div>
     ${sec("var(--t-info)","msg","Por avisar al cliente", a.avisar, "avisar")}
     ${sec("var(--t-violet)","box","Avisados sin retirar", a.retiro, "retiro")}
     ${sec("var(--err)","alert","Entregas vencidas", a.vencidos, "fecha", "aviso-vencidos")}
@@ -2763,6 +2804,7 @@ function bindMain(){
       });
       return;
     }
+    if (d.tile === "revisar" && !totalAvisos(alertas())) return openRevisar();
     if (d.tile) { if (d.tile === "avisos" || d.tile === "revisar") setView("avisos"); else if (d.tile.startsWith("tipo-")) { S.tab = d.tile.slice(5); S.filtro = "pendientes"; setView("pedidos"); } else { S.filtro = d.tile; autoTab(); setView("pedidos"); } return; }
     if (d.tab) { S.tab = d.tab; if (S.q) S.tabAntesBusqueda = d.tab; render(); return; }
     if (d.filtro) { S.filtro = d.filtro; autoTab(); render(); return; }
@@ -2793,6 +2835,12 @@ function bindMain(){
     if (d.deluser) { const u = S.usuarios[d.deluser]; return confirmar(`¿Eliminar a ${u.nombre}?`, "No podrá entrar más. Sus pedidos se conservan.", "Eliminar", async () => { const bt = fsWriteBatch(S.db); bt.delete(doc(S.db, "usuarios/" + d.deluser)); bt.delete(doc(S.db, "logins/" + u.usuario)); await bt.commit(); toast("Usuario eliminado"); }); }
   };
   conectarNotificaciones(app.querySelector("[data-panel-notificaciones]"));
+  const orden = $("#pedido-orden", app);
+  if (orden) orden.onchange = () => {
+    S.ordenPedidos = orden.value;
+    try { localStorage.setItem(claveOrdenPedidos, S.ordenPedidos); } catch {}
+    render();
+  };
   const q = $("#q");
   if (q) {
     const limpiar = $(".search-clear",app);
