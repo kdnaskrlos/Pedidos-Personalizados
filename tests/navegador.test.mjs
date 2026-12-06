@@ -1782,6 +1782,7 @@ test("comparte el orden de Pedidos y Avisos y oculta las secciones vacías", {ti
       await elegirOrden("recientes");
       await comprobarOrden(recientes);
       await visible(page.locator(".oc2:visible").filter({hasText:"Muestra entregados"}).first());
+      await page.waitForFunction(() => !history.state?.cs);
       await page.reload();
       if (opciones.isMobile) {
         await botonOrden.click();
@@ -1792,6 +1793,7 @@ test("comparte el orden de Pedidos y Avisos y oculta las secciones vacías", {ti
       } else assert.equal(await orden.inputValue(),"recientes");
       await comprobarOrden(recientes);
       await elegirOrden("habitual");
+      await page.waitForFunction(() => !history.state?.cs);
       await page.reload();
       await comprobarOrden(habitual);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
