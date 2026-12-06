@@ -1695,7 +1695,8 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
         avisar:pedido("avisar","personalizado","avisar","listo",false),
         retiro:{...pedido("retiro","personalizado","retiro","listo",true),avisadoEn:"2024-01-01"},
         vencidos:{...pedido("vencidos","sublimacion","vencidos","pendiente",false),fechaEntrega:dia(-1)},
-        proximos:{...pedido("proximos","sublimacion","proximos","pendiente",false),fechaEntrega:dia(0)}
+        proximos:{...pedido("proximos","sublimacion","proximos","pendiente",false),fechaEntrega:dia(0)},
+        revision:{...pedido("revision","personalizado","revisión","entregado",true),revisar:true,revisarEn:new Date().toISOString()}
       };
       S.pedidos = Object.fromEntries(grupos.map(grupo => [grupo,avisos[grupo]]));
       render();
@@ -1743,21 +1744,34 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       await comprobarOrden(habitual);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
-      await page.evaluate(() => window.mostrarAvisos());
-      await page.locator('[data-view="avisos"]:visible').click();
+      await page.evaluate(() => window.mostrarAvisos("revision"));
+      await page.locator('[data-view="resumen"]:visible').click();
+      await page.locator('[data-tile="revisar"]').click();
       const main = page.locator("main");
       const vacio = main.getByText("No hay avisos pendientes",{exact:true});
+      const respaldo = main.getByRole("button",{name:/Aún no tienes respaldos/});
+      const revision = main.getByRole("button",{name:/1 pedido editado por el equipo/});
       await visible(vacio);
-      assert.equal((await main.innerText()).trim(),"No hay avisos pendientes");
+      await visible(respaldo);
+      await visible(revision);
+      for (const [aviso,titulo] of [[respaldo,"Respaldo de datos"],[revision,"Cambios del equipo"]]) {
+        await aviso.click();
+        const dialogo = page.locator(".ov").filter({has:page.getByRole("heading",{name:titulo,exact:true})});
+        await visible(dialogo);
+        await dialogo.locator("[data-close]").click();
+        await oculto(dialogo);
+      }
       const secciones = main.locator(".asec");
       assert.equal(await secciones.count(),0);
       const nombres = ["Por avisar al cliente","Avisados sin retirar","Entregas vencidas","Se entregan pronto"];
       const grupos = ["avisar","retiro","vencidos","proximos"];
       for (const [i,grupo] of grupos.entries()) {
-        await page.evaluate(grupo => window.mostrarAvisos(grupo),grupo);
+        await page.evaluate(grupo => window.mostrarAvisos("revision",grupo),grupo);
         await visible(main.getByRole("heading",{name:nombres[i] + " 1",exact:true}));
         assert.equal(await secciones.count(),1);
         assert.equal(await vacio.count(),0);
+        await visible(respaldo);
+        await visible(revision);
       }
       await page.evaluate(grupos => window.mostrarAvisos(...grupos),grupos);
       await page.waitForFunction(() => document.querySelectorAll(".asec").length === 4);
@@ -1769,6 +1783,14 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       await page.evaluate(() => window.mostrarAvisos());
       await visible(vacio);
       assert.equal(await secciones.count(),0);
+      assert.equal(await revision.count(),0);
+      await visible(respaldo);
+      await page.evaluate(() => {
+        localStorage.setItem("cs-respaldo-ultimo",JSON.stringify({en:new Date().toISOString()}));
+        window.mostrarAvisos();
+      });
+      await oculto(respaldo);
+      assert.equal((await main.innerText()).trim(),"No hay avisos pendientes");
       await page.close();
     }
   } finally {
@@ -1855,6 +1877,7 @@ test("issue 13: búsqueda, detalle, visor y PNG con datos ficticios", {timeout:4
 
       const detalle = page.locator(".pdmd");
       await page.locator(".oc2:visible").filter({hasText:"Festival Aurora"}).click();
+      assert.equal(await detalle.locator(".drow2 > button").first().getAttribute("id"),"d-del");
       assert.match(await detalle.locator(".pdit li").nth(3).innerText(),/Adulto uno.*\n.*59\.91\s*\nc\/u:.*19\.97/s);
       await detalle.getByRole("button",{name:"Volver"}).click();
       await pendientes.click();

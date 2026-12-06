@@ -2698,12 +2698,13 @@ function enfocarAviso(id){
   titulo.scrollIntoView({block:"start"});
 }
 function viewAvisos(a){
-  if (!totalAvisos(a)) return `<div class="aempty">No hay avisos pendientes</div>`;
-  const sec = (c, ic, t, l, modo, id) => l.length ? `<div class="asec" style="--c:${c}"><h2 class="sec"${id ? ` id="${id}" tabindex="-1"` : ""}>${I(ic)}${t} <small>${l.length}</small></h2><div class="alist">${l.map(p => avisoRow(p, modo)).join("")}</div></div>` : "";
   const revision = perm().admin ? revisarList().length : 0;
   const rv = respaldoPendiente();
-  return `${revision ? `<button class="revbar" data-act="revisar">${I("edit")}<span><b>${revision}</b> pedido${revision === 1 ? "" : "s"} editado${revision === 1 ? "" : "s"} por el equipo</span><em>Ver</em></button>` : ""}
-    ${rv ? `<button class="revbar resp" data-act="respaldo">${I("shield")}<span>${rv}</span><em>Respaldar</em></button>` : ""}<div class="hello"><h1>Avisos</h1><span class="date">${I("bell")}Entregas con ${cfg().dias} día${cfg().dias == 1 ? "" : "s"} de anticipación</span></div>
+  const administrativos = `${revision ? `<button class="revbar" data-act="revisar">${I("edit")}<span><b>${revision}</b> pedido${revision === 1 ? "" : "s"} editado${revision === 1 ? "" : "s"} por el equipo</span><em>Ver</em></button>` : ""}
+    ${rv ? `<button class="revbar resp" data-act="respaldo">${I("shield")}<span>${rv}</span><em>Respaldar</em></button>` : ""}`;
+  if (!totalAvisos(a)) return `${administrativos}<div class="aempty">No hay avisos pendientes</div>`;
+  const sec = (c, ic, t, l, modo, id) => l.length ? `<div class="asec" style="--c:${c}"><h2 class="sec"${id ? ` id="${id}" tabindex="-1"` : ""}>${I(ic)}${t} <small>${l.length}</small></h2><div class="alist">${l.map(p => avisoRow(p, modo)).join("")}</div></div>` : "";
+  return `${administrativos}<div class="hello"><h1>Avisos</h1><span class="date">${I("bell")}Entregas con ${cfg().dias} día${cfg().dias == 1 ? "" : "s"} de anticipación</span></div>
     ${sec("var(--t-info)","msg","Por avisar al cliente", a.avisar, "avisar")}
     ${sec("var(--t-violet)","box","Avisados sin retirar", a.retiro, "retiro")}
     ${sec("var(--err)","alert","Entregas vencidas", a.vencidos, "fecha", "aviso-vencidos")}
@@ -2804,7 +2805,6 @@ function bindMain(){
       });
       return;
     }
-    if (d.tile === "revisar" && !totalAvisos(alertas())) return openRevisar();
     if (d.tile) { if (d.tile === "avisos" || d.tile === "revisar") setView("avisos"); else if (d.tile.startsWith("tipo-")) { S.tab = d.tile.slice(5); S.filtro = "pendientes"; setView("pedidos"); } else { S.filtro = d.tile; autoTab(); setView("pedidos"); } return; }
     if (d.tab) { S.tab = d.tab; if (S.q) S.tabAntesBusqueda = d.tab; render(); return; }
     if (d.filtro) { S.filtro = d.filtro; autoTab(); render(); return; }

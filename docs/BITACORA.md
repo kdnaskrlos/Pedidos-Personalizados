@@ -4,7 +4,8 @@
 
 - Base de trabajo `e1a32f0` de v3.70.19. La referencia oficial solicitada para la revisión conjunta es v3.70.12 (`993c844`). GitHub Pages ya sirve v3.70.19 y el PR #28 figura fusionado. [PR #28](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/28) · [Comparación conjunta desde v3.70.12](https://github.com/kdnaskrlos/Pedidos-Personalizados/compare/993c844...codex/v3.70.20-orden-avisos)
 - Pedidos conserva el orden habitual por defecto y permite ordenar por `creadoEn` en ambos sentidos, con fechas inválidas o ausentes al final. La preferencia se guarda en el navegador y se aplica a filtros, tipos y búsquedas.
-- Avisos solo monta secciones con pedidos. Si todas están vacías, muestra «No hay avisos pendientes». En ese caso, **Cambios** abre la revisión desde Resumen y **Respaldo de datos** sigue disponible en Ajustes.
+- Avisos solo monta secciones con pedidos. Si todas están vacías, muestra «No hay avisos pendientes». Los avisos administrativos de respaldo y revisión del equipo aparecen cuando corresponden, también en el estado vacío.
+- La revisión del PR #30 integra `main` en `7c8e2cf` y conserva la papelera al inicio de las acciones del detalle.
 - Se actualiza el shell de la PWA en `pedidos-v198`. La comprobación en dispositivos físicos queda pendiente.
 
 ## 2026-12-02 · Candidata v3.70.19
