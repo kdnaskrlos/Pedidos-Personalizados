@@ -751,7 +751,11 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
       for (const id of ids) {
         await tab.locator('[data-view="resumen"]:visible').first().click();
         await tab.locator(`[data-aviso="${id}"]`).click();
-        await comprobarAncla(tab,id);
+        if (id === "aviso-proximos") await comprobarAncla(tab,id);
+        else {
+          await visible(tab.locator("#aviso-proximos"));
+          assert.equal(await tab.locator("#aviso-vencidos").count(),0);
+        }
       }
       await pedidosNav(tab).click();
     }
@@ -1757,6 +1761,11 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       }
       await page.evaluate(grupos => window.mostrarAvisos(...grupos),grupos);
       await page.waitForFunction(() => document.querySelectorAll(".asec").length === 4);
+      for (const id of ["aviso-vencidos","aviso-proximos"]) {
+        await page.locator('[data-view="resumen"]:visible').click();
+        await page.locator(`[data-aviso="${id}"]`).click();
+        await comprobarAncla(page,id);
+      }
       await page.evaluate(() => window.mostrarAvisos());
       await visible(vacio);
       assert.equal(await secciones.count(),0);
