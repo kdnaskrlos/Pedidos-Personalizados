@@ -1942,6 +1942,27 @@ test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:6
       await page.evaluate(() => window.abrirMuestra("listo"));
       const detalle = page.locator(".md.pdmd");
       const boton = detalle.getByRole("button",{name:"Compartir pedido"});
+      const cabecera = detalle.locator(".pdh");
+      assert.doesNotMatch(await cabecera.innerText(), /S-0023/);
+      const distribucion = await cabecera.evaluate(el => {
+        const titulo = el.querySelector("h2");
+        const movil = el.querySelector(".pdst-movil");
+        const pastilla = el.querySelector(".pdhead-actions .pdst");
+        const t = titulo.getBoundingClientRect(), m = movil.getBoundingClientRect(), c = el.getBoundingClientRect();
+        return {fuente:getComputedStyle(titulo).fontSize, movilVisible:getComputedStyle(movil).display !== "none",
+          pastillaVisible:getComputedStyle(pastilla).visibility === "visible",
+          pastillaConFondo:getComputedStyle(pastilla).backgroundColor !== "rgba(0, 0, 0, 0)",
+          estadoDebajo:Math.abs(m.top - t.bottom) < 1 && m.left === t.left && m.bottom <= c.bottom,
+          sinFondo:getComputedStyle(movil).backgroundColor === "rgba(0, 0, 0, 0)",
+          mismoColor:getComputedStyle(movil).color === getComputedStyle(pastilla).color,
+          botones:[el.querySelector(".pdback").offsetWidth,el.querySelector(".pdshare").offsetWidth]};
+      });
+      assert.equal(distribucion.fuente,"17px");
+      assert.deepEqual(distribucion.botones,[42,44]);
+      assert.equal(distribucion.movilVisible,movil);
+      assert.equal(distribucion.pastillaVisible,!movil);
+      assert.ok(distribucion.pastillaConFondo);
+      if (movil) assert.ok(distribucion.estadoDebajo && distribucion.sinFondo && distribucion.mismoColor);
       const listo = texto => page.waitForFunction(t => window.evidencia.svg.includes(t) &&
         !document.querySelector("#d-share")?.hasAttribute("aria-busy"),texto);
       await listo("Preparar el pedido en dos bolsas.");
