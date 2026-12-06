@@ -1906,7 +1906,7 @@ test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:6
     window.editarMuestra = (nota, refrescar) => { pedido.nota = nota; if (refrescar) render(); };
     render();
   `);
-  const carpeta = process.env.PEDIDOS_CAPTURAS_V37024;
+  const carpeta = process.env.PEDIDOS_CAPTURAS_V37025;
   if (carpeta) await mkdir(carpeta,{recursive:true});
   const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
   const navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
@@ -1915,7 +1915,7 @@ test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:6
       const movil = perfil === "movil";
       const page = await navegador.newPage({...opciones,reducedMotion:"reduce",serviceWorkers:"block"});
       await page.addInitScript(movil => {
-        window.evidencia = {svg:"",compartidos:[],copiados:[]};
+        window.evidencia = {svg:"",compartidos:[],copiados:[],denegarCopia:false};
         const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");
         Object.defineProperty(HTMLImageElement.prototype,"src",{...src,set(valor){
           if (valor.startsWith("data:image/svg+xml;charset=utf-8,"))
@@ -1929,7 +1929,9 @@ test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:6
             window.archivoCompartido = files[0];
           }},
           clipboard:{value:movil ? undefined : {write:async items => {
-            window.evidencia.copiados.push((await items[0].getType("image/png")).type);
+            if (window.evidencia.denegarCopia) throw new DOMException("Denegado","NotAllowedError");
+            window.archivoCopiado = await items[0].getType("image/png");
+            window.evidencia.copiados.push(window.archivoCopiado.type);
           }}}
         });
       },movil);
@@ -1941,7 +1943,8 @@ test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:6
       await page.waitForFunction(() => typeof window.abrirMuestra === "function");
       await page.evaluate(() => window.abrirMuestra("listo"));
       const detalle = page.locator(".md.pdmd");
-      const boton = detalle.getByRole("button",{name:"Compartir pedido"});
+      const boton = detalle.locator("#d-share");
+      assert.equal(await boton.getAttribute("aria-label"),movil ? "Compartir pedido" : "Copiar imagen");
       const cabecera = detalle.locator(".pdh");
       assert.doesNotMatch(await cabecera.innerText(), /S-0023/);
       const distribucion = await cabecera.evaluate(el => {
@@ -1991,14 +1994,27 @@ test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:6
         assert.equal(await dialogo.count(),0);
         bytes = Buffer.from(await page.evaluate(async () => [...new Uint8Array(await window.archivoCompartido.arrayBuffer())]));
       } else {
-        await visible(dialogo);
-        assert.equal(await dialogo.locator("img").count(),0);
-        await dialogo.getByRole("button",{name:"Copiar imagen"}).click();
+        await page.waitForFunction(() => !!window.archivoCopiado && document.querySelector("#d-share").classList.contains("copiado"));
         assert.deepEqual(await page.evaluate(() => window.evidencia.copiados),["image/png"]);
-        const [descarga] = await Promise.all([page.waitForEvent("download"),dialogo.getByRole("button",{name:"Guardar PNG"}).click()]);
-        assert.equal(descarga.suggestedFilename(),"pedido-S-0023.png");
-        bytes = await readFile(await descarga.path());
-        await dialogo.getByRole("button",{name:"Cerrar",exact:true}).click();
+        assert.equal(await dialogo.count(),0);
+        assert.equal(await page.locator(".toast").count(),0);
+        assert.equal(await boton.getAttribute("aria-label"),"Imagen copiada");
+        assert.equal(await boton.locator("svg path").getAttribute("d"),"M20 6 9 17l-5-5");
+        assert.ok(await boton.evaluate(el => getComputedStyle(el).color === getComputedStyle(document.documentElement).getPropertyValue("--ok").trim() || getComputedStyle(el).color === "rgb(22, 163, 74)"));
+        bytes = Buffer.from(await page.evaluate(async () => [...new Uint8Array(await window.archivoCopiado.arrayBuffer())]));
+        await page.waitForFunction(() => document.querySelector("#d-share").getAttribute("aria-label") === "Copiar imagen");
+        await page.evaluate(() => { window.evidencia.denegarCopia = true; });
+        await boton.click();
+        await page.waitForFunction(() => document.querySelector("#d-share").classList.contains("error-copia"));
+        assert.equal(await dialogo.count(),0);
+        assert.equal(await page.locator(".toast").count(),0);
+        assert.equal(await boton.getAttribute("aria-label"),"No se pudo copiar la imagen");
+        await page.waitForFunction(() => document.querySelector("#d-share").getAttribute("aria-label") === "Copiar imagen");
+        await page.evaluate(() => { window.evidencia.denegarCopia = false; });
+        await boton.click();
+        await page.waitForFunction(() => window.evidencia.copiados.length === 2 && document.querySelector("#d-share").classList.contains("copiado"));
+        assert.equal(await dialogo.count(),0);
+        assert.equal(await page.locator(".toast").count(),0);
       }
       assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
       const ancho = Number(svg.match(/width="(\d+)"/)[1]);
