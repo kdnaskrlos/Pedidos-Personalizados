@@ -17,7 +17,7 @@ const datosDeBlob = blob => new Promise((resolve,reject) => {
 });
 
 let fuenteLocal;
-function fuenteParaCaptura(){
+export function fuenteParaCaptura(){
   fuenteLocal ??= (async () => {
     const enlace = document.querySelector('link[href^="https://fonts.googleapis.com/css2?family=Plus"]');
     if (!enlace) return "";
@@ -32,8 +32,7 @@ function fuenteParaCaptura(){
   return fuenteLocal;
 }
 
-export async function capturarCuerpoPedido(cuerpo, ancho, fondo, signal){
-  const fuente = await fuenteParaCaptura();
+export async function capturarCuerpoPedido(cuerpo, ancho, fondo, fuente, signal){
   signal.throwIfAborted();
   const alto = Math.ceil(cuerpo.getBoundingClientRect().height);
   const copia = cuerpo.cloneNode(true);

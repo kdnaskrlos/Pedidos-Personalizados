@@ -4625,7 +4625,7 @@ function conectarCompartirPedido(id,uid,ov,modoChat){
     return {pedido,ancho,fondo,clave:JSON.stringify([pedido,ancho,fondo,S.cfgRaw])};
   };
   const preparar = async ({pedido,ancho,fondo,clave:version}, signal) => {
-    const {capturarCuerpoPedido} = await import("./captura-pedido.mjs");
+    const {capturarCuerpoPedido,fuenteParaCaptura} = await import("./captura-pedido.mjs");
     const {codigoParaArchivo,descargarArchivo} = await import("./pedido-export.mjs");
     guardar = file => descargarArchivo({nombre:file.name,tipo:file.type,datos:file});
     const contenedor = document.createElement("div");
@@ -4640,17 +4640,18 @@ function conectarCompartirPedido(id,uid,ov,modoChat){
       img.src = src;
       await img.decode();
     }));
-    await document.fonts?.ready;
+    const [fuente] = await Promise.all([fuenteParaCaptura(),document.fonts?.ready]);
     signal.throwIfAborted();
     contenedor.inert = true;
     contenedor.setAttribute("aria-hidden","true");
     Object.assign(contenedor.style,{position:"fixed",left:"-20000px",top:"0",width:ancho+"px",pointerEvents:"none"});
     Object.assign(origen.style,{height:"auto",maxHeight:"none",overflow:"visible",flex:"none"});
     document.body.append(contenedor);
-    try {
-      const png = await capturarCuerpoPedido(origen,ancho,fondo,signal);
-      return new File([png],`pedido-${codigoParaArchivo(codigo)}.png`,{type:"image/png"});
-    } finally { contenedor.remove(); }
+    let raster;
+    try { raster = capturarCuerpoPedido(origen,ancho,fondo,fuente,signal); }
+    finally { contenedor.remove(); }
+    const png = await raster;
+    return new File([png],`pedido-${codigoParaArchivo(codigo)}.png`,{type:"image/png"});
   };
   const actualizar = () => {
     if (cerrada) return;
