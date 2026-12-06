@@ -2,8 +2,8 @@
 
 - Actualización del 6 de diciembre de 2026.
 - Repositorio `kdnaskrlos/Pedidos-Personalizados`. Referencia oficial indicada para esta revisión **v3.70.12**, commit `993c844f367ab74321b251d9542ba0e40720d415`, caché `pedidos-v198`. [Restauración](restauracion-v3.70.12.md)
-- GitHub Pages sirve **v3.70.20** desde `106ca72` en `main`. Incluye el orden por fecha de registro con preferencia local y oculta las secciones de pedidos vacías de Avisos, con los avisos administrativos disponibles cuando corresponden. [GitHub Pages](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [PR #30](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/30)
-- Candidata **v3.70.21** en `codex/v3.70.21-orden-movil`. En Pedidos móvil, un botón junto a la búsqueda abre las tres opciones de orden y marca la activa. El service worker refresca el HTML en `pedidos-v198`. Pendiente de revisión y autorización de publicación. [Bitácora](BITACORA.md)
+- GitHub Pages sirve **v3.70.21** desde `2525190` en `main`. En Pedidos móvil, un botón junto a la búsqueda abre las tres opciones de orden y marca la activa. [GitHub Pages](https://kdnaskrlos.github.io/Pedidos-Personalizados/) · [PR #31](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/31)
+- Candidata **v3.70.22** en `codex/v3.70.22-orden-global`. Pedidos y Avisos comparten la preferencia local. **Más antiguos primero** es el valor inicial y **Orden habitual** conserva el criterio original de cada lista. El service worker refresca el HTML en `pedidos-v198`. Pendiente de revisión y autorización de publicación. [Bitácora](BITACORA.md)
 - En la comparación controlada, la reapertura fue entre 64 % y 75 % más rápida en PC y entre 65 % y 68 % en el perfil móvil. Las mediciones usan Chromium y datos ficticios. [Resultados completos](rendimiento-v3.70.13.md#mediciones)
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 

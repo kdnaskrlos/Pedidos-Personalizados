@@ -702,10 +702,10 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
           registro.active !== window.workerAnterior;
       });
       const html = await tab.evaluate(async () => (await (await caches.open("pedidos-v198")).match("/index.html")).text());
-      assert.match(html,/const VERSION = "v3\.70\.21"/);
+      assert.match(html,/const VERSION = "v3\.70\.22"/);
       await contexto.setOffline(true);
-      await tab.goto(url + "/?actualizacion=37021");
-      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.21");
+      await tab.goto(url + "/?actualizacion=37022");
+      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.22");
     }
     await cel.locator('[data-act="nuevo"]:visible').first().click();
     await cel.locator("#dok").click();
@@ -1670,26 +1670,27 @@ test("pedidos de 10, 30, 50 y 100 partidas en escritorio y móvil", {timeout:260
   }
 });
 
-test("ordena por registro en ambos tipos y muestra solo las secciones con avisos", {timeout:45000}, async () => {
+test("comparte el orden de Pedidos y Avisos y oculta las secciones vacías", {timeout:60000}, async () => {
   const {server,url} = await appDePrueba(`
     const tipos = ["personalizado","sublimacion"];
     const estados = [["pendientes","pendiente",false],["avisar","listo",false],["retirar","listo",true],["entregados","entregado",true]];
     const pedido = (id,tipo,grupo,estado,avisado) => ({
       _id:id,tipo,estado,avisado,tema:"Muestra " + grupo,cliente:{nombre:"Cliente ficticio"},items:[]
     });
-    Object.assign(S,{me:{activo:true,rol:"admin",usuario:"ana"},view:"pedidos",online:false});
+    const registros = [
+      ["Nuevo","2024-01-01T02:00:00-05:00","2025-01-03"],
+      ["Inválido","2024-02-30","2025-01-01"],
+      ["Antiguo","2024-01-01T03:00:00Z","2025-01-04"],
+      ["Sin fecha",undefined,"2025-01-02"]
+    ];
+    Object.assign(S,{me:{activo:true,rol:"admin",usuario:"ana"},view:"pedidos",online:false,cfgRaw:{dias:3}});
     for (const tipo of tipos) for (const [grupo,estado,avisado] of estados) {
-      for (const [codigo,creadoEn,fechaEntrega] of [
-        ["Nuevo","2024-01-01T02:00:00-05:00","2025-01-03"],
-        ["Inválido","2024-02-30","2025-01-01"],
-        ["Antiguo","2024-01-01T03:00:00Z","2025-01-04"],
-        ["Sin fecha",undefined,"2025-01-02"]
-      ]) {
+      for (const [codigo,creadoEn,fechaEntrega] of registros) {
         const id = tipo + "-" + grupo + "-" + codigo;
         S.pedidos[id] = {...pedido(id,tipo,grupo,estado,avisado),codigo,creadoEn,fechaEntrega,entregadoEn:fechaEntrega};
       }
     }
-    window.mostrarAvisos = (...grupos) => {
+    window.mostrarAvisos = (grupos, variasFilas = false) => {
       const dia = hoy => ymd(new Date(Date.now() + hoy * 86400000));
       const avisos = {
         avisar:pedido("avisar","personalizado","avisar","listo",false),
@@ -1698,7 +1699,16 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
         proximos:{...pedido("proximos","sublimacion","proximos","pendiente",false),fechaEntrega:dia(0)},
         revision:{...pedido("revision","personalizado","revisión","entregado",true),revisar:true,revisarEn:new Date().toISOString()}
       };
-      S.pedidos = Object.fromEntries(grupos.map(grupo => [grupo,avisos[grupo]]));
+      S.pedidos = Object.fromEntries(grupos.flatMap(grupo => {
+        const base = avisos[grupo];
+        if (!variasFilas) return [[grupo,base]];
+        return registros.map(([codigo,creadoEn,fecha],i) => {
+          const _id = grupo + "-" + i;
+          const dias = [2,0,3,1][i];
+          return [_id,{...base,_id,creadoEn,tema:codigo,avisadoEn:base.avisadoEn && fecha,
+            fechaEntrega:base.fechaEntrega && dia((grupo === "vencidos" ? -4 : 0) + dias)}];
+        });
+      }));
       render();
     };
     render();
@@ -1737,9 +1747,9 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
         const caja = await dialogoOrden.boundingBox();
         assert.ok(caja.x >= 0 && caja.x + caja.width <= 320);
         assert.deepEqual(await dialogoOrden.locator(".pk").allTextContents(),Object.values(nombresOrden));
-        assert.equal(await opcionOrden("habitual").getAttribute("aria-pressed"),"true");
-        assert.equal(await opcionOrden("habitual").locator("svg").count(),1);
-        assert.equal(await opcionOrden("antiguos").locator("svg").count(),0);
+        assert.equal(await opcionOrden("antiguos").getAttribute("aria-pressed"),"true");
+        assert.equal(await opcionOrden("antiguos").locator("svg").count(),1);
+        assert.equal(await opcionOrden("habitual").locator("svg").count(),0);
         await dialogoOrden.getByRole("button",{name:"Cerrar",exact:true}).click();
         await oculto(dialogoOrden);
         assert.equal(await page.evaluate(() => localStorage.getItem("cs-orden-pedidos")),null);
@@ -1747,7 +1757,7 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       } else {
         await visible(orden);
         await oculto(botonOrden);
-        assert.equal(await orden.inputValue(),"habitual");
+        assert.equal(await orden.inputValue(),"antiguos");
         assert.deepEqual(await orden.locator("option").allTextContents(),Object.values(nombresOrden));
       }
       const comprobarOrden = esperado => page.waitForFunction(codigos => {
@@ -1758,8 +1768,7 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       const habitual = ["Inválido","Sin fecha","Nuevo","Antiguo"];
       const antiguos = ["Antiguo","Nuevo","Inválido","Sin fecha"];
       const recientes = ["Nuevo","Antiguo","Inválido","Sin fecha"];
-      await comprobarOrden(habitual);
-      await elegirOrden("antiguos");
+      await comprobarOrden(antiguos);
       for (const filtro of ["pendientes","avisar","retirar","entregados"]) {
         await page.locator(`[data-filtro="${filtro}"]`).click();
         for (const tipo of ["personalizado","sublimacion"]) {
@@ -1783,10 +1792,11 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       } else assert.equal(await orden.inputValue(),"recientes");
       await comprobarOrden(recientes);
       await elegirOrden("habitual");
+      await page.reload();
       await comprobarOrden(habitual);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
-      await page.evaluate(() => window.mostrarAvisos("revision"));
+      await page.evaluate(() => window.mostrarAvisos(["revision"]));
       await page.locator('[data-view="resumen"]:visible').click();
       await page.locator('[data-tile="revisar"]').click();
       const main = page.locator("main");
@@ -1808,28 +1818,44 @@ test("ordena por registro en ambos tipos y muestra solo las secciones con avisos
       const nombres = ["Por avisar al cliente","Avisados sin retirar","Entregas vencidas","Se entregan pronto"];
       const grupos = ["avisar","retiro","vencidos","proximos"];
       for (const [i,grupo] of grupos.entries()) {
-        await page.evaluate(grupo => window.mostrarAvisos("revision",grupo),grupo);
+        await page.evaluate(grupo => window.mostrarAvisos(["revision",grupo]),grupo);
         await visible(main.getByRole("heading",{name:nombres[i] + " 1",exact:true}));
         assert.equal(await secciones.count(),1);
         assert.equal(await vacio.count(),0);
         await visible(respaldo);
         await visible(revision);
       }
-      await page.evaluate(grupos => window.mostrarAvisos(...grupos),grupos);
+      await page.evaluate(grupos => window.mostrarAvisos(grupos),grupos);
       await page.waitForFunction(() => document.querySelectorAll(".asec").length === 4);
       for (const id of ["aviso-vencidos","aviso-proximos"]) {
         await page.locator('[data-view="resumen"]:visible').click();
         await page.locator(`[data-aviso="${id}"]`).click();
         await comprobarAncla(page,id);
       }
-      await page.evaluate(() => window.mostrarAvisos());
+      await page.evaluate(grupos => window.mostrarAvisos(grupos,true),grupos);
+      const comprobarAvisos = (primera,resto) => page.waitForFunction(({nombres,primera,resto}) => {
+        const bloques = [...document.querySelectorAll(".asec")];
+        return bloques.length === nombres.length && bloques.every((bloque,i) =>
+          bloque.querySelector("h2").textContent.trim() === nombres[i] + " 4" &&
+          [...bloque.querySelectorAll(".atx small")].map(el => el.textContent).join("|") === (i === 0 ? primera : resto).join("|"));
+      },{nombres,primera,resto});
+      await comprobarAvisos(["Nuevo","Inválido","Antiguo","Sin fecha"],habitual);
+      await oculto(orden);
+      await oculto(botonOrden);
+      for (const [valor,esperado] of [["antiguos",antiguos],["recientes",recientes]]) {
+        await page.locator('[data-view="pedidos"]:visible').click();
+        await elegirOrden(valor);
+        await page.locator('[data-view="avisos"]:visible').click();
+        await comprobarAvisos(esperado,esperado);
+      }
+      await page.evaluate(() => window.mostrarAvisos([]));
       await visible(vacio);
       assert.equal(await secciones.count(),0);
       assert.equal(await revision.count(),0);
       await visible(respaldo);
       await page.evaluate(() => {
         localStorage.setItem("cs-respaldo-ultimo",JSON.stringify({en:new Date().toISOString()}));
-        window.mostrarAvisos();
+        window.mostrarAvisos([]);
       });
       await oculto(respaldo);
       assert.equal((await main.innerText()).trim(),"No hay avisos pendientes");

@@ -1,5 +1,11 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-06 · Candidata v3.70.22
+
+- Base publicada **v3.70.21** en `2525190`. Pedidos y las cuatro listas de Avisos comparten la preferencia local y el orden por fecha de registro. Los pedidos sin fecha válida quedan al final en los órdenes por antigüedad.
+- **Más antiguos primero** es el valor inicial cuando falta una preferencia válida. Las selecciones previas se respetan, incluido **Orden habitual**, que conserva el orden propio de cada lista.
+- El shell de la PWA se actualiza en `pedidos-v198`. La comprobación en dispositivos físicos queda pendiente.
+
 ## 2026-12-06 · Candidata v3.70.21
 
 - Base publicada **v3.70.20** en `106ca72`. En Pedidos móvil, el botón de orden comparte fila con la búsqueda y abre un diálogo con las tres opciones. La marca de verificación indica la opción activa. Elegir una opción aplica el orden y cierra el diálogo. Cerrar conserva la preferencia.
