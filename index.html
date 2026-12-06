@@ -125,6 +125,7 @@ button.pill:hover{border-color:var(--ink)}
 .pedido-busqueda{display:flex;flex:1 1 390px;align-items:center;gap:8px;min-width:0}
 .pedido-busqueda .pedido-orden{width:auto;min-height:38px;font-size:12px}
 .pedido-busqueda .pedido-orden:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pedido-busqueda .pedido-orden-movil{display:none}
 .search{flex:1;min-width:220px;max-width:520px;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface-2);border-radius:9px;padding:0 11px;color:var(--muted)}
 .search>svg{flex:none}
 .search input{flex:1;min-width:0;border:0;outline:0;background:none;padding:9px 0;color:var(--ink);font-weight:600}
@@ -1164,9 +1165,12 @@ html,body{overflow-x:clip}
   .toolbar .seg button{padding:8px 2px;font-size:11.5px;white-space:nowrap;border-left:0}
   .toolbar .seg button+button{border-left:1px solid var(--line)}
   .toolbar .search{min-width:0;max-width:none;width:100%}
-  .pedido-busqueda{flex-basis:100%;flex-wrap:wrap;justify-content:flex-end}
-  .pedido-busqueda .search{flex-basis:150px}
-  .pedido-busqueda .pedido-orden{min-height:44px}
+  .pedido-busqueda{flex-basis:100%}
+  .pedido-busqueda .pedido-orden{display:none}
+  .pedido-busqueda .pedido-orden-movil{display:grid;place-items:center;flex:0 0 44px;min-height:44px;padding:0}
+  .pedido-orden-movil svg.i{width:20px;height:20px}
+  .md.pedido-orden-dialogo{max-width:320px}
+  .pedido-orden-dialogo .pk{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;text-align:left}
   .d-only{display:none}
   .nav.m-only{display:flex}
   .m-tabs{display:grid;grid-template-columns:1fr 1fr;width:100%}
@@ -1247,7 +1251,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.20";
+const VERSION = "v3.70.21";
 /* ================= Utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1287,6 +1291,7 @@ const P = {
   flask:'<path d="M9 3h6M10 3v6.5L4.6 18.4A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.4-2.6L14 9.5V3"/><path d="M7.5 15h9"/>',
   chev:'<path d="m6 9 6 6 6-6"/>',
   list:'<path d="M9 5h11M9 12h11M9 19h11M4 5h.01M4 12h.01M4 19h.01"/>',
+  sort:'<path d="M4 6h9M4 12h7M4 18h5M18 4v16m-3-3 3 3 3-3"/>',
   bell:'<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   shield:'<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
@@ -1959,6 +1964,7 @@ function doRender(){
   S._vistaAnt = S.view;
   if (focusId) { const el = document.getElementById(focusId); if (el && el.tagName === "INPUT") { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch(e) {} } }
   if (focusId === "pedido-orden") $("#pedido-orden")?.focus({preventScroll:true});
+  if (focusId === "pedido-orden-movil") $("#pedido-orden-movil")?.focus({preventScroll:true});
   bindMain();
 }
 
@@ -2376,11 +2382,52 @@ function viewPedidos(a, pr){
         <select id="pedido-orden" class="inp pedido-orden" aria-label="Ordenar pedidos">
           ${Object.entries(ordenesPedidos).map(([orden, texto]) => `<option value="${orden}" ${S.ordenPedidos === orden ? "selected" : ""}>${texto}</option>`).join("")}
         </select>
+        <button id="pedido-orden-movil" class="btn pedido-orden-movil" type="button" aria-label="Ordenar pedidos" aria-haspopup="dialog">${I("sort")}</button>
       </div>
       <div class="seg">${fl.map(([k, t]) => `<button data-filtro="${k}" aria-pressed="${!S.q && S.filtro === k}">${t}</button>`).join("")}</div>
     </div>
     ${tipos.length > 1 ? `<div class="tipotabs">${tipos.map(t => `<button style="--c:${TIPOS[t].c}" data-tab="${t}" aria-pressed="${S.tab === t}">${(TIPOS[t].corto || TIPOS[t].label).toUpperCase()} · ${filtrar(t).length}</button>`).join("")}</div>` : ""}
     <div class="cols" style="${tipos.length === 1 ? "grid-template-columns:minmax(0,1fr)" : ""}">${tipos.map(col).join("")}</div>`;
+}
+function cambiarOrdenPedidos(orden){
+  S.ordenPedidos = orden;
+  try { localStorage.setItem(claveOrdenPedidos, orden); } catch {}
+  render();
+}
+function abrirOrdenPedidos(){
+  const movil = matchMedia("(max-width: 760px)");
+  if (!movil.matches) return;
+  const opciones = Object.entries(ordenesPedidos).map(([orden, texto]) => {
+    const activo = S.ordenPedidos === orden;
+    return `<button type="button" class="pk" data-orden="${orden}" aria-pressed="${activo}">${texto}${activo ? I("check") : ""}</button>`;
+  }).join("");
+  const ov = modal(`<div class="mh"><h2 id="pedido-orden-titulo">Ordenar pedidos</h2><button type="button" class="ib" data-close aria-label="Cerrar">${I("x")}</button></div>
+    <div class="mb pkgrid">${opciones}</div>`, "sm pop pedido-orden-dialogo");
+  const dialogo = $(".md", ov);
+  dialogo.setAttribute("role", "dialog");
+  dialogo.setAttribute("aria-modal", "true");
+  dialogo.setAttribute("aria-labelledby", "pedido-orden-titulo");
+  const app = $("#app");
+  app.inert = true;
+  const cerrar = ov.close;
+  const adaptar = e => { if (!e.matches) ov.close(); };
+  ov.close = desdeHistorial => {
+    movil.removeEventListener("change", adaptar);
+    cerrar(desdeHistorial);
+    app.inert = false;
+    $("#pedido-orden-movil")?.focus({preventScroll:true});
+  };
+  movil.addEventListener("change", adaptar);
+  dialogo.onkeydown = e => {
+    if (e.key === "Escape") { e.preventDefault(); ov.close(); }
+  };
+  $(".mb", ov).onclick = e => {
+    const boton = e.target.closest("[data-orden]");
+    if (!boton) return;
+    ov.close();
+    cambiarOrdenPedidos(boton.dataset.orden);
+  };
+  $("[aria-pressed=true]", ov).focus({preventScroll:true});
 }
 function dueTag(p){
   if (p.estado === "entregado") return `<span class="tag c ok">${I("check")}Entregado</span>`;
@@ -2836,11 +2883,9 @@ function bindMain(){
   };
   conectarNotificaciones(app.querySelector("[data-panel-notificaciones]"));
   const orden = $("#pedido-orden", app);
-  if (orden) orden.onchange = () => {
-    S.ordenPedidos = orden.value;
-    try { localStorage.setItem(claveOrdenPedidos, S.ordenPedidos); } catch {}
-    render();
-  };
+  if (orden) orden.onchange = () => cambiarOrdenPedidos(orden.value);
+  const ordenMovil = $("#pedido-orden-movil", app);
+  if (ordenMovil) ordenMovil.onclick = abrirOrdenPedidos;
   const q = $("#q");
   if (q) {
     const limpiar = $(".search-clear",app);
