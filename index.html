@@ -677,6 +677,8 @@ table.mx{border-collapse:collapse;width:100%;font-size:13px}
 .pdhead-actions{display:flex;align-items:center;gap:8px;flex:none}
 .pdshare{width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .pdshare:hover{border-color:var(--ink)}
+.pdshare.copiado{color:var(--ok)}
+.pdshare.error-copia{color:var(--err)}
 @media(max-width:440px){
   .pdh{gap:8px;padding-inline:12px}
 }
@@ -4620,6 +4622,26 @@ async function descargarPedido(id, uid, boton, estado){
 function conectarCompartirPedido(id,uid,ov,modoChat){
   const boton = $("#d-share",ov), cuerpo = $(".pdb",ov);
   let pendiente, archivo, clave, controlador, opciones, guardar, cerrada = false, ocupado = false;
+  const escritorio = matchMedia("(min-width: 761px)");
+  let temporizadorCopia;
+  const estadoIcono = (estado = "") => {
+    clearTimeout(temporizadorCopia);
+    boton.classList.toggle("copiado", escritorio.matches && estado === "ok");
+    boton.classList.toggle("error-copia", escritorio.matches && estado === "error");
+    const etiqueta = escritorio.matches
+      ? (estado === "ok" ? "Imagen copiada" : estado === "error" ? "No se pudo copiar la imagen" : "Copiar imagen")
+      : "Compartir pedido";
+    boton.setAttribute("aria-label",etiqueta);
+    boton.title = escritorio.matches ? "Copiar imagen" : "Compartir pedido";
+    boton.innerHTML = I(escritorio.matches ? (estado === "ok" ? "check" : estado === "error" ? "x" : "copy") : "share");
+    if (estado) temporizadorCopia = setTimeout(() => estadoIcono(),1800);
+  };
+  const cambiarModo = () => {
+    if (escritorio.matches) opciones?.close();
+    estadoIcono();
+  };
+  estadoIcono();
+  escritorio.addEventListener("change",cambiarModo);
   const leer = () => {
     const pedido = exigirPedidoVisible(id,uid);
     const ancho = cuerpo.clientWidth;
@@ -4661,6 +4683,7 @@ function conectarCompartirPedido(id,uid,ov,modoChat){
     try { actual = leer(); }
     catch { controlador?.abort(); archivo = pendiente = clave = null; opciones?.close(); return; }
     if (!actual.ancho || actual.clave === clave) return;
+    if (escritorio.matches) estadoIcono();
     clave = actual.clave;
     archivo = null;
     controlador?.abort();
@@ -4751,7 +4774,34 @@ function conectarCompartirPedido(id,uid,ov,modoChat){
       if (accion === "compartir" && !cerrada) alternativa(file);
     } finally { ocupado = false; }
   };
-  boton.onclick = () => usar("abrir");
+  const copiarDirecto = async () => {
+    if (ocupado || cerrada) return;
+    estadoIcono();
+    if (!admiteCopiar()) return estadoIcono("error");
+    actualizar();
+    if (!archivo && !pendiente) {
+      clave = null;
+      actualizar();
+    }
+    const version = clave;
+    if (!version || (!archivo && !pendiente)) return estadoIcono("error");
+    ocupado = true;
+    try {
+      // Iniciar la escritura durante el clic. Si el PNG aún se prepara,
+      // ClipboardItem acepta una promesa del Blob y conserva la activación.
+      const datos = archivo || pendiente.then(() => {
+        if (cerrada || !archivo || leer().clave !== version || clave !== version)
+          throw new Error("La captura ya no está vigente");
+        return archivo;
+      });
+      if (datos instanceof Promise) datos.catch(() => {});
+      await navigator.clipboard.write([new ClipboardItem({"image/png":datos})]);
+      if (!cerrada && escritorio.matches && leer().clave === version) estadoIcono("ok");
+    } catch {
+      if (!cerrada && escritorio.matches) estadoIcono("error");
+    } finally { ocupado = false; }
+  };
+  boton.onclick = () => escritorio.matches ? copiarDirecto() : usar("abrir");
   ov.actualizarCaptura = actualizar;
   const observar = new ResizeObserver(actualizar);
   observar.observe(cuerpo);
@@ -4761,6 +4811,8 @@ function conectarCompartirPedido(id,uid,ov,modoChat){
     archivo = pendiente = null;
     controlador?.abort();
     observar.disconnect();
+    escritorio.removeEventListener("change",cambiarModo);
+    clearTimeout(temporizadorCopia);
     opciones?.close();
     cerrar(desdeHistorial);
   };
