@@ -702,10 +702,10 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
           registro.active !== window.workerAnterior;
       });
       const html = await tab.evaluate(async () => (await (await caches.open("pedidos-v198")).match("/index.html")).text());
-      assert.match(html,/const VERSION = "v3\.70\.23"/);
+      assert.match(html,/const VERSION = "v3\.70\.24"/);
       await contexto.setOffline(true);
-      await tab.goto(url + "/?actualizacion=37023");
-      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.23");
+      await tab.goto(url + "/?actualizacion=37024");
+      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.24");
     }
     await cel.locator('[data-act="nuevo"]:visible').first().click();
     await cel.locator("#dok").click();
@@ -1020,7 +1020,7 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
     assert.equal(await cel.locator(".pdmd").count(),0);
     entrada.searchParams.set("aviso","pedido-historico");
     await cel.goto(entrada.href);
-    await visible(cel.locator(".pdmd").getByText("PEDIDO S-0011"));
+    await visible(cel.locator(".pdmd .pdtema").getByText("Pedido histórico",{exact:true}));
     assert.equal(new URL(cel.url()).search,"");
     const uidAdmin = await page.evaluate(() => JSON.parse(localStorage.getItem("cs-arranque")).uid);
     const admin = env.authenticatedContext(uidAdmin).firestore();
@@ -1869,7 +1869,7 @@ test("comparte el orden de Pedidos y Avisos y oculta las secciones vacías", {ti
   }
 });
 
-test("prepara y comparte un PNG privado bajo demanda en escritorio y móvil", {timeout:60000}, async () => {
+test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:60000}, async () => {
   const {server,url} = await appDePrueba(`
     const partidas = [
       {prenda:"Franela",talla:"XL",color:"Azul",cant:2,nombre:"Luna",numero:"07",precioMenor:1250},
@@ -1906,7 +1906,7 @@ test("prepara y comparte un PNG privado bajo demanda en escritorio y móvil", {t
     window.editarMuestra = (nota, refrescar) => { pedido.nota = nota; if (refrescar) render(); };
     render();
   `);
-  const carpeta = process.env.PEDIDOS_CAPTURAS_V37023;
+  const carpeta = process.env.PEDIDOS_CAPTURAS_V37024;
   if (carpeta) await mkdir(carpeta,{recursive:true});
   const executablePath = process.env.CHROMIUM_PATH || (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : chromium.executablePath());
   const navegador = await chromium.launch({executablePath,args:["--no-sandbox"]});
@@ -1915,25 +1915,20 @@ test("prepara y comparte un PNG privado bajo demanda en escritorio y móvil", {t
       const movil = perfil === "movil";
       const page = await navegador.newPage({...opciones,reducedMotion:"reduce",serviceWorkers:"block"});
       await page.addInitScript(movil => {
-        window.evidencia = {textos:[],compartidos:[],copiados:[],ultimaLinea:null,cancelar:false,denegar:false};
-        const escribir = CanvasRenderingContext2D.prototype.fillText;
-        CanvasRenderingContext2D.prototype.fillText = function(texto,...args) {
-          if (this.font.includes("Plus Jakarta Sans")) window.evidencia.textos.push(String(texto));
-          if (texto === "Última línea visible." && this.canvas.height > 150) {
-            const escala = this.getTransform().d;
-            window.evidencia.ultimaLinea = {tamano:parseFloat(this.font.match(/([\d.]+)px/)[1]) * escala,
-              fondo:(args[1] + this.measureText(texto).actualBoundingBoxDescent) * escala,alto:this.canvas.height};
-          }
-          return escribir.call(this,texto,...args);
-        };
+        window.evidencia = {svg:"",compartidos:[],copiados:[]};
+        const src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,"src");
+        Object.defineProperty(HTMLImageElement.prototype,"src",{...src,set(valor){
+          if (valor.startsWith("data:image/svg+xml;charset=utf-8,"))
+            window.evidencia.svg = decodeURIComponent(valor.slice(valor.indexOf(",")+1));
+          src.set.call(this,valor);
+        }});
         Object.defineProperties(navigator,{
-          canShare:{value:({files}) => movil && files.length === 1 && files[0].type === "image/png"},
+          canShare:{value:({files}) => movil && files[0].type === "image/png"},
           share:{value:async ({files}) => {
-            window.evidencia.compartidos.push({tipo:files[0].type,activacion:navigator.userActivation.isActive});
-            if (window.evidencia.cancelar) throw new DOMException("Cancelado","AbortError");
+            window.evidencia.compartidos.push({activacion:navigator.userActivation.isActive});
+            window.archivoCompartido = files[0];
           }},
           clipboard:{value:movil ? undefined : {write:async items => {
-            if (window.evidencia.denegar) throw new DOMException("Denegado","NotAllowedError");
             window.evidencia.copiados.push((await items[0].getType("image/png")).type);
           }}}
         });
@@ -1945,104 +1940,76 @@ test("prepara y comparte un PNG privado bajo demanda en escritorio y móvil", {t
       await page.goto(url);
       await page.waitForFunction(() => typeof window.abrirMuestra === "function");
       await page.evaluate(() => window.abrirMuestra("listo"));
-      const detalle = page.locator(".pdmd");
+      const detalle = page.locator(".md.pdmd");
       const boton = detalle.getByRole("button",{name:"Compartir pedido"});
-      assert.deepEqual(await boton.evaluate(b => {
-        const encabezado = b.closest(".pdh").getBoundingClientRect();
-        const h2 = b.closest(".pdh").querySelector("h2");
-        const rango = document.createRange();
-        rango.selectNodeContents(h2);
-        const titulo = rango.getBoundingClientRect();
-        const acciones = b.parentElement.getBoundingClientRect();
-        return [b.offsetWidth,b.offsetHeight,b.querySelector("svg").getBoundingClientRect().width,
-          titulo.right <= acciones.left && titulo.bottom <= encabezado.bottom && getComputedStyle(h2).whiteSpace === "normal"];
-      }),[44,44,20,true]);
-      assert.equal(await detalle.getByRole("heading",{name:"SUBLIMACIÓN COMPLETA"}).count(),1);
-      assert.deepEqual(await page.evaluate(() => window.evidencia.textos),[]);
-      if (carpeta) await page.screenshot({path:join(carpeta,`detalle-${perfil}.png`)});
-      await boton.click();
-      const modal = page.getByRole("dialog",{name:"Compartir pedido"});
-      const vista = modal.getByRole("img",{name:/Vista previa/});
-      const fotos = modal.getByRole("checkbox",{name:/Incluir fotografías/});
-      const guardar = modal.getByRole("button",{name:"Guardar PNG"});
-      const compartir = modal.getByRole("button",{name:"Compartir imagen"});
-      const copiar = modal.getByRole("button",{name:"Copiar imagen"});
-      const dimensiones = () => vista.evaluate(async img => { await img.decode(); return [img.naturalWidth,img.naturalHeight]; });
-      assert.equal(await fotos.isChecked(),false);
-      await visible(vista);
-      const [ancho,alto] = await dimensiones();
-      assert.ok(alto > ancho);
-      const textos = await page.evaluate(() => window.evidencia.textos);
-      for (const txt of ["S-0023","Valeria Muestra","Equipo Aurora","c/u","$ 12.50","$ 52.50","$ 25.00",
-        "$ 27.50","Preparar el pedido en dos bolsas."])
-        assert.ok(textos.includes(txt),txt);
-      assert.ok(textos.findIndex(t => t.includes("Talla 8")) < textos.findIndex(t => t.includes("Talla M")));
-      assert.ok(textos.findIndex(t => t.includes("Talla M")) < textos.findIndex(t => t.includes("Talla XL")));
-      assert.ok(textos.every(t => !/Teléfono|584121234567|Creación|Registrado por|Última edición|Privado|Referencias/.test(t)));
-      await fotos.check();
-      await visible(vista);
-      assert.ok((await dimensiones())[1] > alto);
-      if (carpeta && movil) {
-        await page.screenshot({path:join(carpeta,"vista-previa-movil.png")});
-        const bytes = await vista.evaluate(async img => [...new Uint8Array(await (await fetch(img.src)).arrayBuffer())]);
-        await writeFile(join(carpeta,"resumen-compartible.png"),Buffer.from(bytes));
-      }
-      if (movil) {
-        await oculto(copiar);
-        await page.evaluate(() => { window.evidencia.cancelar = true; });
-        await compartir.click();
-        await visible(vista);
-        assert.deepEqual(await page.evaluate(() => window.evidencia.compartidos),[{tipo:"image/png",activacion:true}]);
-        assert.equal((await modal.locator("[role=status]").textContent()).trim(),"");
-      } else {
-        await oculto(compartir);
-        await page.evaluate(() => { window.evidencia.denegar = true; });
-        await copiar.click();
-        await visible(modal.getByText("No se pudo copiar. Puedes guardar el PNG.",{exact:true}));
-        await page.evaluate(() => { window.evidencia.denegar = false; });
-        await copiar.click();
-        await visible(modal.getByText("Imagen copiada.",{exact:true}));
-        assert.deepEqual(await page.evaluate(() => window.evidencia.copiados),["image/png"]);
-      }
-      const anterior = await vista.getAttribute("src");
-      await page.evaluate(() => window.editarMuestra("Nota actualizada durante la vista previa.",true));
-      await page.waitForFunction(src => {
-        const img = document.querySelector(".compartir-pedido img");
-        return img?.src && img.src !== src && !document.querySelector("#compartir-guardar").disabled;
-      },anterior);
-      assert.ok(await page.evaluate(() => window.evidencia.textos.includes("Nota actualizada durante la vista previa.")));
-      const fuenteActualizada = await vista.getAttribute("src");
-      await page.evaluate(() => {
-        window.editarMuestra("Última nota antes de guardar.",false);
-        document.querySelector("#compartir-guardar").click();
+      const cabecera = detalle.locator(".pdh");
+      assert.doesNotMatch(await cabecera.innerText(), /S-0023/);
+      const distribucion = await cabecera.evaluate(el => {
+        const titulo = el.querySelector("h2");
+        const movil = el.querySelector(".pdst-movil");
+        const pastilla = el.querySelector(".pdhead-actions .pdst");
+        const t = titulo.getBoundingClientRect(), m = movil.getBoundingClientRect(), c = el.getBoundingClientRect();
+        return {fuente:getComputedStyle(titulo).fontSize, movilVisible:getComputedStyle(movil).display !== "none",
+          pastillaVisible:getComputedStyle(pastilla).visibility === "visible",
+          pastillaConFondo:getComputedStyle(pastilla).backgroundColor !== "rgba(0, 0, 0, 0)",
+          estadoDebajo:Math.abs(m.top - t.bottom) < 1 && m.left === t.left && m.bottom <= c.bottom,
+          sinFondo:getComputedStyle(movil).backgroundColor === "rgba(0, 0, 0, 0)",
+          mismoColor:getComputedStyle(movil).color === getComputedStyle(pastilla).color,
+          botones:[el.querySelector(".pdback").offsetWidth,el.querySelector(".pdshare").offsetWidth]};
       });
-      await page.waitForFunction(src => {
-        const img = document.querySelector(".compartir-pedido img");
-        return img?.src && img.src !== src && !document.querySelector("#compartir-guardar").disabled;
-      },fuenteActualizada);
-      const [descarga] = await Promise.all([page.waitForEvent("download"),guardar.click()]);
-      assert.equal(descarga.suggestedFilename(),"resumen-pedido-S-0023-compartible.png");
-      const bytes = await readFile(await descarga.path());
+      assert.equal(distribucion.fuente,"17px");
+      assert.deepEqual(distribucion.botones,[42,44]);
+      assert.equal(distribucion.movilVisible,movil);
+      assert.equal(distribucion.pastillaVisible,!movil);
+      assert.ok(distribucion.pastillaConFondo);
+      if (movil) assert.ok(distribucion.estadoDebajo && distribucion.sinFondo && distribucion.mismoColor);
+      const listo = texto => page.waitForFunction(t => window.evidencia.svg.includes(t) &&
+        !document.querySelector("#d-share")?.hasAttribute("aria-busy"),texto);
+      await listo("Preparar el pedido en dos bolsas.");
+      await page.evaluate(() => window.editarMuestra("Nota actualizada antes de compartir.",true));
+      await listo("Nota actualizada antes de compartir.");
+      const svg = await page.evaluate(() => window.evidencia.svg);
+      assert.match(svg,/class="pdcard pddate/);
+      assert.match(svg,/data:image\/png;base64,/);
+      assert.match(svg,/class="pdpay"/);
+      assert.doesNotMatch(svg,/pdhist|pdh"|dfoot|<button|<a |584121234567|Operador Privado/);
+      const dialogo = page.getByRole("dialog",{name:"Compartir pedido"});
+      await boton.click();
+      let bytes;
+      if (movil) {
+        await page.waitForFunction(() => !!window.archivoCompartido);
+        assert.deepEqual(await page.evaluate(() => window.evidencia.compartidos),[{activacion:true}]);
+        assert.equal(await dialogo.count(),0);
+        bytes = Buffer.from(await page.evaluate(async () => [...new Uint8Array(await window.archivoCompartido.arrayBuffer())]));
+      } else {
+        await visible(dialogo);
+        assert.equal(await dialogo.locator("img").count(),0);
+        await dialogo.getByRole("button",{name:"Copiar imagen"}).click();
+        assert.deepEqual(await page.evaluate(() => window.evidencia.copiados),["image/png"]);
+        const [descarga] = await Promise.all([page.waitForEvent("download"),dialogo.getByRole("button",{name:"Guardar PNG"}).click()]);
+        assert.equal(descarga.suggestedFilename(),"pedido-S-0023.png");
+        bytes = await readFile(await descarga.path());
+        await dialogo.getByRole("button",{name:"Cerrar",exact:true}).click();
+      }
       assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
-      await modal.getByRole("button",{name:"Cerrar",exact:true}).click();
-      await oculto(modal);
+      const ancho = Number(svg.match(/width="(\d+)"/)[1]);
+      const alto = Number(svg.match(/height="(\d+)"/)[1]);
+      assert.ok(alto > 0 && Math.abs(bytes.readUInt32BE(20) / bytes.readUInt32BE(16) - alto / ancho) < .01);
+      if (carpeta) {
+        await page.screenshot({path:join(carpeta,`detalle-${perfil}.png`)});
+        await writeFile(join(carpeta,`captura-${perfil}.png`),bytes);
+      }
       await detalle.getByRole("button",{name:"Volver"}).click();
       await oculto(detalle);
       await page.waitForFunction(() => !history.state?.cs);
-      await page.evaluate(movil => window.abrirMuestra(movil ? "entregado" : "pendiente",true),movil);
-      await boton.click();
-      await visible(vista);
-      const [anchoLargo,altoLargo] = await dimensiones();
-      assert.ok(altoLargo > anchoLargo * 4 && altoLargo <= 8192);
-      const largo = await page.evaluate(() => window.evidencia.textos);
-      assert.ok(largo.includes("Última línea visible."));
-      const ultimaLinea = await page.evaluate(() => window.evidencia.ultimaLinea);
-      assert.ok(ultimaLinea.tamano >= 14 && ultimaLinea.fondo < ultimaLinea.alto,JSON.stringify(ultimaLinea));
-      assert.ok(largo.some(t => t.includes("Pieza 100")));
+      await page.evaluate(() => window.abrirMuestra("entregado",true));
+      await listo("Última línea visible.");
+      const svgLargo = await page.evaluate(() => window.evidencia.svg);
+      assert.match(svgLargo,/Pieza 100/);
+      assert.ok(Number(svgLargo.match(/height="(\d+)"/)[1]) > alto * 3);
       await page.evaluate(() => window.retirarAcceso());
-      await guardar.click();
-      await oculto(modal);
-      await visible(page.getByText("El pedido o sus referencias ya no están disponibles.",{exact:true}));
+      await boton.click();
+      assert.equal(await dialogo.count(),0);
       await page.close();
     }
   } finally {
