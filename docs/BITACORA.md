@@ -1,5 +1,12 @@
 # Bitácora de Pedidos Personalizados
 
+## 2026-12-06 · Candidata v3.70.23
+
+- Base publicada **v3.70.22** en `9f09f99`. El encabezado del detalle ofrece **Compartir pedido** en escritorio y móvil.
+- El resumen PNG se genera al abrir la vista previa. Incluye las partidas ordenadas y los mismos importes del detalle. El teléfono y los campos administrativos quedan fuera. Las referencias son opcionales y están desactivadas al abrir el diálogo.
+- Compartir y copiar dependen de la compatibilidad del navegador. Guardar PNG está disponible tras generar la vista previa. La descarga completa sigue disponible desde el detalle.
+- El shell se actualiza en `pedidos-v198`. Las pruebas usan datos ficticios y Chromium con las APIs de compartir y portapapeles simuladas. Queda pendiente verificar la hoja de compartir en dispositivos físicos. [Capturas](../demo/v37023/)
+
 ## 2026-12-06 · Candidata v3.70.22
 
 - Base publicada **v3.70.21** en `2525190`. Pedidos y las cuatro listas de Avisos comparten la preferencia local y el orden por fecha de registro. Los pedidos sin fecha válida quedan al final en los órdenes por antigüedad.
