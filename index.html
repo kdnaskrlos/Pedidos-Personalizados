@@ -673,7 +673,23 @@ table.mx{border-collapse:collapse;width:100%;font-size:13px}
 .pdback svg.i{width:20px;height:20px}
 .pdt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
 .pdt small{font-size:11.5px;font-weight:700;color:var(--muted);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pdt h2{font-size:17px;font-weight:800;letter-spacing:.01em;margin:0}
+.pdt h2{font-size:17px;font-weight:800;letter-spacing:.01em;margin:0;white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.pdhead-actions{display:flex;align-items:center;gap:8px;flex:none}
+.pdshare{width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.pdshare:hover{border-color:var(--ink)}
+.md.compartir-pedido{max-width:520px}
+.compartir-pedido .mb{min-height:0}
+.compartir-pedido label{display:flex;align-items:center;gap:8px;min-height:32px}
+.compartir-pedido input{accent-color:var(--accent)}
+.compartir-pedido img{display:block;width:100%;height:auto;background:white;border:1px solid var(--line);border-radius:8px}
+.compartir-pedido .mf .btn{min-height:44px}
+.compartir-pedido [role="status"]:empty{display:none}
+@media(max-width:440px){
+  .pdh{gap:8px;padding-inline:12px}
+  .pdhead-actions{flex-direction:column;align-items:flex-end;gap:4px}
+  .pdshare{order:-1}
+  .compartir-pedido .mf .btn{flex:1}
+}
 .pdst{flex:none;font-size:12px;font-weight:700;border-radius:99px;padding:4px 11px;background:var(--accent-soft);color:var(--accent)}
 .pdst.listo{background:color-mix(in srgb,var(--t-info) 12%,var(--surface));color:var(--t-info)}
 .pdst.entregado{background:var(--surface-2);color:var(--muted)}
@@ -1251,7 +1267,7 @@ const updateDoc = (...a) => sinEsperar(fsUpdateDoc(...a));
 const deleteDoc = (...a) => sinEsperar(fsDeleteDoc(...a));
 const writeBatch = db => { const b = fsWriteBatch(db), c = b.commit.bind(b); b.commit = () => sinEsperar(c()); return b; };
 
-const VERSION = "v3.70.22";
+const VERSION = "v3.70.23";
 /* ================= Utilidades ================= */
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -4483,7 +4499,7 @@ function tallyTable(p){
 function estadoPedido(p){
   return ({pendiente:"En producción",listo:p.avisado ? "Sin retirar" : "Listo",entregado:"Entregado"})[p.estado || "pendiente"];
 }
-function modeloExportable(p){
+function modeloExportable(p, compartible = false){
   const moneda = ["COP","USD","Bs"].includes(p.moneda) ? p.moneda : "";
   const importe = n => moneda ? money(n, moneda) : n;
   const calculado = totales(p);
@@ -4497,10 +4513,11 @@ function modeloExportable(p){
   const totalDisponible = items.length > 0 && items.every(i => tienePrecio(i) && cantidad(i.cant) !== null);
   const abonoDisponible = p.pagoVersion === 2 ? Number.isSafeInteger(p.abonoMenor)
     : typeof p.abono === "number" ? Number.isFinite(p.abono) : centavos(p.abono) !== null;
-  const ultimaEdicion = fecha(p.editadoEn);
+  const ultimaEdicion = compartible ? "" : fecha(p.editadoEn);
   return {codigo:p.codigo,titulo:TIPOS[p.tipo].label.toUpperCase(),nota:p.nota,datos:[
-    ["Creación",fecha(p.creadoEn)],["Entrega",p.fechaEntrega && Number.isFinite(Date.parse(p.fechaEntrega)) ? fmtDate(p.fechaEntrega) : p.fechaEntrega],["Cliente",p.cliente?.nombre],
-    ["Tema",p.tema],["Servicio",servsDe(p).join(", ")],
+    compartible ? ["Código",p.codigo] : ["Creación",fecha(p.creadoEn)],
+    ["Entrega",p.fechaEntrega && Number.isFinite(Date.parse(p.fechaEntrega)) ? fmtDate(p.fechaEntrega) : p.fechaEntrega],["Cliente",p.cliente?.nombre],
+    [compartible ? "Diseño" : "Tema",p.tema],["Servicio",servsDe(p).join(", ")],
     ...(p.tipo === "personalizado" ? [["Prenda a cargo de",({cliente:"Cliente",tienda:"Tienda"})[p.prendaDe]]] : [])
   ], prendas:ordenarPartidasPorTalla(items,cfg().cat).map(({partida:i,separador}) => [
     i.prenda,i.horma,i.talla,i.color,cantidad(i.cant),i.nombre,i.numero,i.etiqueta,
@@ -4509,8 +4526,8 @@ function modeloExportable(p){
   ]),pago:[
     ["Total",totalDisponible ? importe(calculado.total) : ""],
     ["Abono",abonoDisponible ? importe(calculado.abono) : ""],
-    ["Saldo",totalDisponible && abonoDisponible ? importe(calculado.saldo) : ""],["Motivo sin abono",p.motivoSinAbono]
-  ],seguimiento:[
+    ["Saldo",totalDisponible && abonoDisponible ? importe(calculado.saldo) : ""],...(!compartible ? [["Motivo sin abono",p.motivoSinAbono]] : [])
+  ],seguimiento:compartible ? [] : [
     ["Registrado por",persona(p.creadoPor) || "—"],
     ["Última edición por",ultimaEdicion ? [persona(p.editadoPor) || "—",ultimaEdicion].join("\n") : "—"]
   ]};
@@ -4606,6 +4623,124 @@ async function descargarPedido(id, uid, boton, estado){
     if (boton.isConnected && document.activeElement === document.body) boton.focus();
   }
 }
+function compartirPedido(id, uid, origen){
+  let pedido;
+  try { pedido = exigirPedidoVisible(id,uid); }
+  catch { return toast("El pedido ya no está disponible",true); }
+  const ov = modal(`<div class="mh"><h2 id="compartir-pedido-titulo">Compartir pedido</h2><button type="button" class="ib" data-close aria-label="Cerrar">${I("x")}</button></div>
+    <div class="mb">
+      <label ${pedido.imagenes?.length ? "" : "hidden"}><input type="checkbox" id="compartir-fotos"> Incluir fotografías de referencia</label>
+      <p class="note" role="status"></p>
+      <img alt="Vista previa del resumen del pedido" hidden>
+    </div>
+    <div class="mf">
+      <button type="button" class="btn" id="compartir-copiar" hidden>Copiar imagen</button>
+      <button type="button" class="btn" id="compartir-guardar" disabled>Guardar PNG</button>
+      <button type="button" class="btn primary" id="compartir-enviar" hidden>Compartir imagen</button>
+    </div>`, "sm pop compartir-pedido");
+  const dialogo = $(".md",ov), estado = $("[role=status]",ov), vista = $("img",ov);
+  dialogo.setAttribute("role","dialog");
+  dialogo.setAttribute("aria-modal","true");
+  dialogo.setAttribute("aria-labelledby","compartir-pedido-titulo");
+  const fotos = $("#compartir-fotos",ov), copiar = $("#compartir-copiar",ov);
+  const guardar = $("#compartir-guardar",ov), compartir = $("#compartir-enviar",ov);
+  const acciones = [copiar,guardar,compartir];
+  copiar.hidden = !(navigator.clipboard?.write && typeof ClipboardItem === "function" && (ClipboardItem.supports?.("image/png") ?? true));
+  const detalle = origen.closest(".ov");
+  const app = $("#app");
+  app.inert = detalle.inert = true;
+  let preparacion, preparado, vistaUrl;
+  const liberarVista = () => {
+    preparado = null;
+    if (vistaUrl) URL.revokeObjectURL(vistaUrl);
+    vistaUrl = "";
+    vista.hidden = true;
+    vista.removeAttribute("src");
+  };
+  const cerrar = ov.close;
+  ov.close = desdeHistorial => {
+    preparacion?.abort();
+    liberarVista();
+    app.inert = detalle.inert = false;
+    cerrar(desdeHistorial);
+    origen.focus({preventScroll:true});
+  };
+  ov.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); ov.close(); }
+  });
+  $("[data-close]",ov).focus({preventScroll:true});
+
+  const preparar = async () => {
+    preparacion?.abort();
+    preparacion = new AbortController();
+    const {signal} = preparacion;
+    liberarVista();
+    acciones.forEach(b => { b.disabled = true; });
+    compartir.hidden = true;
+    estado.textContent = "Preparando imagen…";
+    try {
+      const actual = exigirPedidoVisible(id,uid);
+      const ids = fotos.checked ? [...(actual.imagenes || [])] : [];
+      const referencias = [];
+      const exportador = await import("./pedido-export.mjs");
+      for (const ref of ids) {
+        if (signal.aborted) return;
+        const src = await leerImagen(ref).catch(() => "");
+        if (src) referencias.push(src);
+      }
+      if (document.fonts) await Promise.race([
+        Promise.all([500,600,700,800].map(peso => document.fonts.load(`${peso} 22px "Plus Jakarta Sans"`))).catch(() => {}),
+        new Promise(resolve => setTimeout(resolve,900))
+      ]);
+      if (signal.aborted) return;
+      const archivo = await exportador.archivoResumenCompartiblePng(modeloExportable(actual,true),referencias,signal);
+      if (signal.aborted) return;
+      const vigente = exigirPedidoVisible(id,uid);
+      if (ids.some(ref => !vigente.imagenes?.includes(ref))) throw new Error("Las referencias cambiaron");
+      const file = new File([archivo.datos],archivo.nombre,{type:archivo.tipo});
+      const datos = {files:[file]};
+      preparado = {archivo,datos,ids,descargar:exportador.descargarArchivo};
+      try { compartir.hidden = !(navigator.share && navigator.canShare?.(datos)); } catch {}
+      vistaUrl = URL.createObjectURL(archivo.datos);
+      vista.src = vistaUrl;
+      vista.hidden = false;
+      estado.textContent = referencias.length < ids.length || archivo.omitidas ? "Algunas referencias no están disponibles." : "";
+      acciones.forEach(b => { b.disabled = false; });
+    } catch {
+      if (!signal.aborted) estado.textContent = "No se pudo preparar el resumen. Cierra e inténtalo de nuevo.";
+    }
+  };
+  fotos.onchange = preparar;
+  const ejecutar = async (accion, exito, fallo) => {
+    const listo = preparado;
+    if (!listo) return;
+    try {
+      const vigente = exigirPedidoVisible(id,uid);
+      if (listo.ids.some(ref => !vigente.imagenes?.includes(ref))) throw new Error("Las referencias cambiaron");
+    } catch {
+      ov.close();
+      return toast("El pedido o sus referencias ya no están disponibles.",true);
+    }
+    acciones.forEach(b => { b.disabled = true; });
+    fotos.disabled = true;
+    try {
+      await accion(listo);
+      if (preparado === listo && exito) estado.textContent = exito;
+    } catch(e) {
+      if (preparado === listo && e.name !== "AbortError") estado.textContent = fallo;
+    } finally {
+      if (preparado === listo) {
+        acciones.forEach(b => { b.disabled = false; });
+        fotos.disabled = false;
+      }
+    }
+  };
+  compartir.onclick = () => ejecutar(({datos}) => navigator.share(datos),"","No se pudo compartir. Puedes guardar el PNG.");
+  copiar.onclick = () => ejecutar(({archivo}) => navigator.clipboard.write([new ClipboardItem({"image/png":archivo.datos})]),
+    "Imagen copiada.","No se pudo copiar. Puedes guardar el PNG.");
+  guardar.onclick = () => ejecutar(({archivo,descargar}) => descargar(archivo),"","No se pudo guardar el PNG.");
+  preparar();
+}
 function openDetail(id){
   const p = S.pedidos[id]; if (!p) return;
   const T = TIPOS[p.tipo], t = totales(p), pr = perm(), est = p.estado || "pendiente";
@@ -4623,7 +4758,10 @@ function openDetail(id){
     <div class="mh pdh" style="--c:${T.c}">
       <button class="pdback" data-close aria-label="Volver">${I("back")}</button>
       <div class="pdt"><small>PEDIDO ${esc(p.codigo || "")}</small><h2>${T.label.toUpperCase()}</h2></div>
-      <span class="pdst ${est}${est === "listo" && p.avisado ? " vio" : ""}">${estTxt}</span>
+      <div class="pdhead-actions">
+        <span class="pdst ${est}${est === "listo" && p.avisado ? " vio" : ""}">${estTxt}</span>
+        <button class="pdshare" id="d-share" type="button" aria-label="Compartir pedido" aria-haspopup="dialog" title="Compartir pedido">${I("share")}</button>
+      </div>
     </div>
     <div class="mb pdb">
       <div class="pdcard pddate ${due.c || "warn"}">
@@ -4727,6 +4865,7 @@ function openDetail(id){
     try { pestana.focus(); } catch { /* El navegador decide si le da foco. */ }
   });
   on("#d-edit", () => { ov.close(); openForm(id); });
+  on("#d-share", e => compartirPedido(id,uid,e.currentTarget));
   on("#d-download", e => descargarPedido(id,uid,e.currentTarget,$("#d-download-status",ov)));
   on("#d-listo", async () => {
     if (!await cambiar(id, {estado:"listo", listoEn:new Date().toISOString(), listoPor:S.me.usuario, avisado:false}, "Listo")) return;

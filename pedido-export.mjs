@@ -52,8 +52,8 @@ export function descargarArchivo({nombre, tipo, datos}) {
 }
 
 const ancho = 960;
-const margen = 48;
-const interior = ancho - margen * 2;
+const anchoCompartible = 720;
+const margenCompartible = 36;
 const fuente = "system-ui, sans-serif";
 const tinta = "#192a40";
 const suave = "#4c6078";
@@ -91,10 +91,13 @@ function partirTexto(ctx, valor, limite) {
   return lineas;
 }
 
-function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) {
+function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0, compartible = false) {
+  const familia = compartible ? '"Plus Jakarta Sans", ' + fuente : fuente;
+  const margen = compartible ? margenCompartible : 48;
+  const interior = (compartible ? anchoCompartible : ancho) - margen * 2;
   ctx.textBaseline = "top";
   const medir = (valor, limite, {px = 22, peso = 600, paso = px + 8} = {}) => {
-    const font = `${peso} ${px}px ${fuente}`;
+    const font = `${peso} ${px}px ${familia}`;
     ctx.font = font;
     const lineas = partirTexto(ctx,valor,limite);
     return {font,lineas,paso,alto:paso * lineas.length};
@@ -117,7 +120,7 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
     const tam = destacado ? 28 : 21;
     for (let i = 0; i < pares.length; i += columnas) {
       const fila = pares.slice(i,i + columnas);
-      ctx.font = `700 ${tam}px ${fuente}`;
+      ctx.font = `700 ${tam}px ${familia}`;
       const lineas = Math.max(...fila.map(([,v]) => partirTexto(ctx,v,celda - 28).length));
       const alto = 45 + lineas * (tam + 8);
       fila.forEach(([clave,valor], j) => {
@@ -136,7 +139,7 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
   let y = 40;
   const datos = activos(resumen.datos);
   if (resumen.titulo || datos.length) {
-    caja(margen,y + 5,6,25,"#d2561c",3);
+    caja(margen,y + 5,6,25,compartible ? "#48735d" : "#d2561c",3);
     escribir(resumen.titulo,margen + 18,y,interior - 18,{px:25,peso:800});
     y = campos(datos,margen,y + 44,interior,2,{fondo:"#fff"}) + 24;
   }
@@ -169,7 +172,7 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
         if (destacado) return {destacado,rotulo,valor:medir(valor,anchoImporte - 24,{px:21,peso:700})};
         // El precio unitario lleva c/u a su izquierda, en el mismo renglón.
         const limite = anchoImporte - 16 - ctx.measureText(clave).width - 6;
-        ctx.font = `700 19px ${fuente}`;
+        ctx.font = `700 19px ${familia}`;
         const px = Math.max(14,Math.min(19,Math.floor(19 * limite / Math.max(1,ctx.measureText(String(valor)).width))));
         const importe = medir(valor,limite,{px,peso:700});
         const anchoValor = Math.max(...importe.lineas.map(linea => ctx.measureText(linea).width));
@@ -177,12 +180,12 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
       });
       const alto = Math.max(altoTexto + 24,tieneCantidad ? ladoCantidad + 24 : 0,
         ...importes.map(({destacado,rotulo,valor}) => (destacado ? rotulo.alto + valor.alto : Math.max(rotulo.alto,valor.alto)) + 32));
-      caja(margen,y,interior,alto,"#fff",12);
+      caja(margen,y,interior,alto,compartible ? "#f5f7f8" : "#fff",12);
 
       if (tieneCantidad) {
         const x = margen + pad, top = y + (alto - ladoCantidad) / 2;
         caja(x,top,ladoCantidad,ladoCantidad,"#f0f2f5",8);
-        ctx.font = `800 28px ${fuente}`;
+        ctx.font = `800 28px ${familia}`;
         const px = Math.min(28, 28 * (ladoCantidad - 8) / ctx.measureText(String(cantidad)).width);
         escribir(cantidad,x + ladoCantidad / 2,top + (ladoCantidad - px) / 2,ladoCantidad - 4,
           {px,peso:800,alineado:"center"});
@@ -219,10 +222,14 @@ function dibujarResumen(ctx, resumen, marcarCorte = () => {}, inicioPagina = 0) 
   }
 
   if (disponible(resumen.nota)) {
-    ctx.font = `500 22px ${fuente}`;
+    if (compartible) {
+      escribir("Notas",margen,y,interior,{px:21,peso:800});
+      y += 32;
+    }
+    ctx.font = `500 22px ${familia}`;
     const lineas = partirTexto(ctx,resumen.nota,interior - 36).length;
     const altoNota = lineas * 32;
-    caja(margen,y,interior,altoNota + 36,"#fff1e5");
+    caja(margen,y,interior,altoNota + 36,compartible ? "#f5f7f8" : "#fff1e5");
     escribir(resumen.nota,margen + 18,y + 18,interior - 36,{px:22,peso:500,paso:32});
     for (let linea = 1; linea < lineas; linea++) marcarCorte(y + 18 + linea * 32);
     y += altoNota + 62;
@@ -256,9 +263,57 @@ async function renderizarPagina(canvas,ctx,resumen,inicio,fin,sufijo) {
   ctx.clip();
   ctx.translate(0,margenPagina - inicio);
   dibujarResumen(ctx,resumen,undefined,inicio);
+  return codificarResumen(canvas,resumen.codigo,sufijo);
+}
+
+async function codificarResumen(canvas,codigo,sufijo = "") {
   const datos = await new Promise(resolve => canvas.toBlob(resolve,"image/png"));
   if (!datos) throw new Error("No se pudo generar el PNG");
-  return {nombre:`resumen-pedido-${codigoParaArchivo(resumen.codigo)}${sufijo}.png`,tipo:"image/png",datos};
+  return {nombre:`resumen-pedido-${codigoParaArchivo(codigo)}${sufijo}.png`,tipo:"image/png",datos};
+}
+
+export async function archivoResumenCompartiblePng(resumen, referencias, signal) {
+  const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d");
+  const altoResumen = dibujarResumen(ctx,resumen,undefined,0,true);
+  const columnas = 3, gap = 12, altoFoto = 160;
+  const lado = (anchoCompartible - 2 * margenCompartible - gap * (columnas - 1)) / columnas;
+  const altoFotos = referencias.length ? 32 + Math.ceil(referencias.length / columnas) * (altoFoto + gap) : 0;
+  const alto = Math.max(anchoCompartible + 8, altoResumen + altoFotos);
+  const escala = Math.min(1.5,8192 / alto);
+  canvas.width = Math.ceil(anchoCompartible * escala);
+  canvas.height = Math.ceil(alto * escala);
+  ctx.scale(escala,escala);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0,0,anchoCompartible,alto);
+  dibujarResumen(ctx,resumen,undefined,0,true);
+  let omitidas = 0;
+  if (referencias.length) {
+    ctx.font = '800 21px "Plus Jakarta Sans", ' + fuente;
+    ctx.textAlign = "left";
+    ctx.fillStyle = tinta;
+    ctx.fillText("Referencias",margenCompartible,altoResumen - 20);
+    for (const [i,src] of referencias.entries()) {
+      if (signal.aborted) throw new DOMException("Generación cancelada","AbortError");
+      try {
+        const foto = archivoReferencia(src,i);
+        const imagen = new Image();
+        imagen.src = URL.createObjectURL(new Blob([foto.datos], {type:foto.tipo}));
+        try {
+          await imagen.decode();
+          const ajuste = Math.min(lado / imagen.naturalWidth, altoFoto / imagen.naturalHeight);
+          const w = imagen.naturalWidth * ajuste, h = imagen.naturalHeight * ajuste;
+          const x = margenCompartible + i % columnas * (lado + gap);
+          const y = altoResumen + 16 + Math.floor(i / columnas) * (altoFoto + gap);
+          ctx.fillStyle = "#f5f7f8";
+          ctx.fillRect(x,y,lado,altoFoto);
+          ctx.drawImage(imagen,x + (lado - w) / 2,y + (altoFoto - h) / 2,w,h);
+        } finally {
+          URL.revokeObjectURL(imagen.src);
+        }
+      } catch { omitidas++; }
+    }
+  }
+  return {...await codificarResumen(canvas,resumen.codigo,"-compartible"),omitidas};
 }
 
 export async function archivosResumenPng(resumen) {
