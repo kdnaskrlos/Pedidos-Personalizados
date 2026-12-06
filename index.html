@@ -4624,12 +4624,14 @@ function conectarCompartirPedido(id,uid,ov,modoChat){
     const fondo = getComputedStyle(cuerpo.parentElement).backgroundColor;
     return {pedido,ancho,fondo,clave:JSON.stringify([pedido,ancho,fondo,S.cfgRaw])};
   };
-  const preparar = async ({pedido,ancho,fondo}, signal) => {
+  const preparar = async ({pedido,ancho,fondo,clave:version}, signal) => {
     const {capturarCuerpoPedido} = await import("./captura-pedido.mjs");
     const {codigoParaArchivo,descargarArchivo} = await import("./pedido-export.mjs");
     guardar = file => descargarArchivo({nombre:file.name,tipo:file.type,datos:file});
     const contenedor = document.createElement("div");
     contenedor.className = "pdmd";
+    if (leer().clave !== version) throw new Error("El pedido cambió");
+    const codigo = pedido.codigo;
     contenedor.innerHTML = cuerpoDetallePedido(pedido,totales(pedido),modoChat,true);
     const origen = $(".pdb",contenedor);
     await Promise.all([...origen.querySelectorAll("img")].map(async img => {
@@ -4647,7 +4649,7 @@ function conectarCompartirPedido(id,uid,ov,modoChat){
     document.body.append(contenedor);
     try {
       const png = await capturarCuerpoPedido(origen,ancho,fondo,signal);
-      return new File([png],`pedido-${codigoParaArchivo(pedido.codigo)}.png`,{type:"image/png"});
+      return new File([png],`pedido-${codigoParaArchivo(codigo)}.png`,{type:"image/png"});
     } finally { contenedor.remove(); }
   };
   const actualizar = () => {

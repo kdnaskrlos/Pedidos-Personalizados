@@ -705,7 +705,7 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
       assert.match(html,/const VERSION = "v3\.70\.24"/);
       await contexto.setOffline(true);
       await tab.goto(url + "/?actualizacion=37024");
-      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.23");
+      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.24");
     }
     await cel.locator('[data-act="nuevo"]:visible').first().click();
     await cel.locator("#dok").click();
@@ -1973,7 +1973,7 @@ test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:6
       assert.equal(bytes.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
       const ancho = Number(svg.match(/width="(\d+)"/)[1]);
       const alto = Number(svg.match(/height="(\d+)"/)[1]);
-      assert.ok(alto > 0 && bytes.readUInt32BE(20) / bytes.readUInt32BE(16) - alto / ancho < .01);
+      assert.ok(alto > 0 && Math.abs(bytes.readUInt32BE(20) / bytes.readUInt32BE(16) - alto / ancho) < .01);
       if (carpeta) {
         await page.screenshot({path:join(carpeta,`detalle-${perfil}.png`)});
         await writeFile(join(carpeta,`captura-${perfil}.png`),bytes);
