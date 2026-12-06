@@ -702,10 +702,10 @@ test("escritorio y móvil: actualización desde v3.70.12, cola offline, borrador
           registro.active !== window.workerAnterior;
       });
       const html = await tab.evaluate(async () => (await (await caches.open("pedidos-v198")).match("/index.html")).text());
-      assert.match(html,/const VERSION = "v3\.70\.24"/);
+      assert.match(html,/const VERSION = "v3\.70\.25"/);
       await contexto.setOffline(true);
-      await tab.goto(url + "/?actualizacion=37024");
-      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.24");
+      await tab.goto(url + "/?actualizacion=37025");
+      await tab.waitForFunction(() => document.querySelector(".ver")?.textContent === "v3.70.25");
     }
     await cel.locator('[data-act="nuevo"]:visible').first().click();
     await cel.locator("#dok").click();
@@ -1949,14 +1949,23 @@ test("captura el detalle vigente y comparte el PNG sin vista previa", {timeout:6
         const movil = el.querySelector(".pdst-movil");
         const pastilla = el.querySelector(".pdhead-actions .pdst");
         const t = titulo.getBoundingClientRect(), m = movil.getBoundingClientRect(), c = el.getBoundingClientRect();
-        return {fuente:getComputedStyle(titulo).fontSize, movilVisible:getComputedStyle(movil).display !== "none",
-          pastillaVisible:getComputedStyle(pastilla).visibility === "visible",
+        const bloque = el.querySelector(".pdt").getBoundingClientRect();
+        const volver = el.querySelector(".pdback").getBoundingClientRect();
+        const compartir = el.querySelector(".pdshare").getBoundingClientRect();
+        const centro = r => (r.top + r.bottom) / 2;
+        const alineados = Math.abs(centro(volver) - centro(compartir)) < 1 &&
+          Math.abs(centro(bloque) - centro(compartir)) < 1 &&
+          (getComputedStyle(pastilla).display === "none" || Math.abs(centro(pastilla.getBoundingClientRect()) - centro(compartir)) < 1);
+        return {alineados, sinSolapamiento: bloque.right <= compartir.left && bloque.left >= volver.right,
+          fuente:getComputedStyle(titulo).fontSize, movilVisible:getComputedStyle(movil).display !== "none",
+          pastillaVisible:getComputedStyle(pastilla).display !== "none" && getComputedStyle(pastilla).visibility === "visible",
           pastillaConFondo:getComputedStyle(pastilla).backgroundColor !== "rgba(0, 0, 0, 0)",
           estadoDebajo:Math.abs(m.top - t.bottom) < 1 && m.left === t.left && m.bottom <= c.bottom,
           sinFondo:getComputedStyle(movil).backgroundColor === "rgba(0, 0, 0, 0)",
           mismoColor:getComputedStyle(movil).color === getComputedStyle(pastilla).color,
           botones:[el.querySelector(".pdback").offsetWidth,el.querySelector(".pdshare").offsetWidth]};
       });
+      assert.ok(distribucion.alineados && distribucion.sinSolapamiento,JSON.stringify(distribucion));
       assert.equal(distribucion.fuente,"17px");
       assert.deepEqual(distribucion.botones,[42,44]);
       assert.equal(distribucion.movilVisible,movil);
