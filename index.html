@@ -1931,6 +1931,7 @@ document.addEventListener("keydown", e => {
 });
 function render(){ guardarArranque(); if (renderQ) return; renderQ = true; requestAnimationFrame(() => { renderQ = false; doRender(); }); }
 function doRender(){
+  for (const ventana of [...NAV.stack]) ventana.actualizarResumenCompartible?.();
   document.body.classList.toggle("fixedv", S.view === "resumen");
   if (S.view !== "equipo") S.uOpen = null;
   if (S.view !== "ajustes") S.lopen = null; // al salir de Ajustes, las opciones vuelven a verse contraídas // al salir de Equipo, los usuarios vuelven a verse compactos
@@ -4649,7 +4650,17 @@ function compartirPedido(id, uid, origen){
   const detalle = origen.closest(".ov");
   const app = $("#app");
   app.inert = detalle.inert = true;
-  let preparacion, preparado, vistaUrl;
+  let preparacion, preparado, vistaUrl, claveActual, ejecutando = false;
+  const leerResumen = () => {
+    const actual = exigirPedidoVisible(id,uid);
+    const resumen = modeloExportable(actual,true);
+    const ids = fotos.checked ? [...(actual.imagenes || [])] : [];
+    return {resumen,ids,clave:JSON.stringify([resumen,ids]),tieneFotos:!!actual.imagenes?.length};
+  };
+  const sinAcceso = () => {
+    ov.close();
+    toast("El pedido o sus referencias ya no están disponibles.",true);
+  };
   const liberarVista = () => {
     preparado = null;
     if (vistaUrl) URL.revokeObjectURL(vistaUrl);
@@ -4670,7 +4681,9 @@ function compartirPedido(id, uid, origen){
   });
   $("[data-close]",ov).focus({preventScroll:true});
 
-  const preparar = async () => {
+  const preparar = async ({resumen,ids,clave,tieneFotos}) => {
+    claveActual = clave;
+    fotos.closest("label").hidden = !tieneFotos;
     preparacion?.abort();
     preparacion = new AbortController();
     const {signal} = preparacion;
@@ -4679,8 +4692,6 @@ function compartirPedido(id, uid, origen){
     compartir.hidden = true;
     estado.textContent = "Preparando imagen…";
     try {
-      const actual = exigirPedidoVisible(id,uid);
-      const ids = fotos.checked ? [...(actual.imagenes || [])] : [];
       const referencias = [];
       const exportador = await import("./pedido-export.mjs");
       for (const ref of ids) {
@@ -4693,34 +4704,39 @@ function compartirPedido(id, uid, origen){
         new Promise(resolve => setTimeout(resolve,900))
       ]);
       if (signal.aborted) return;
-      const archivo = await exportador.archivoResumenCompartiblePng(modeloExportable(actual,true),referencias,signal);
+      const archivo = await exportador.archivoResumenCompartiblePng(resumen,referencias,signal);
       if (signal.aborted) return;
-      const vigente = exigirPedidoVisible(id,uid);
-      if (ids.some(ref => !vigente.imagenes?.includes(ref))) throw new Error("Las referencias cambiaron");
+      const vigente = leerResumen();
+      if (vigente.clave !== clave) return preparar(vigente);
       const file = new File([archivo.datos],archivo.nombre,{type:archivo.tipo});
       const datos = {files:[file]};
-      preparado = {archivo,datos,ids,descargar:exportador.descargarArchivo};
+      preparado = {archivo,datos,clave,descargar:exportador.descargarArchivo};
       try { compartir.hidden = !(navigator.share && navigator.canShare?.(datos)); } catch {}
       vistaUrl = URL.createObjectURL(archivo.datos);
       vista.src = vistaUrl;
       vista.hidden = false;
       estado.textContent = referencias.length < ids.length || archivo.omitidas ? "Algunas referencias no están disponibles." : "";
-      acciones.forEach(b => { b.disabled = false; });
+      acciones.forEach(b => { b.disabled = ejecutando; });
     } catch {
       if (!signal.aborted) estado.textContent = "No se pudo preparar el resumen. Cierra e inténtalo de nuevo.";
     }
   };
-  fotos.onchange = preparar;
+  const actualizar = () => {
+    try {
+      const vigente = leerResumen();
+      fotos.closest("label").hidden = !vigente.tieneFotos;
+      if (vigente.clave !== claveActual) preparar(vigente);
+    } catch { sinAcceso(); }
+  };
+  fotos.onchange = ov.actualizarResumenCompartible = actualizar;
   const ejecutar = async (accion, exito, fallo) => {
     const listo = preparado;
-    if (!listo) return;
+    if (!listo || ejecutando) return;
     try {
-      const vigente = exigirPedidoVisible(id,uid);
-      if (listo.ids.some(ref => !vigente.imagenes?.includes(ref))) throw new Error("Las referencias cambiaron");
-    } catch {
-      ov.close();
-      return toast("El pedido o sus referencias ya no están disponibles.",true);
-    }
+      const vigente = leerResumen();
+      if (vigente.clave !== listo.clave) return preparar(vigente);
+    } catch { return sinAcceso(); }
+    ejecutando = true;
     acciones.forEach(b => { b.disabled = true; });
     fotos.disabled = true;
     try {
@@ -4729,17 +4745,16 @@ function compartirPedido(id, uid, origen){
     } catch(e) {
       if (preparado === listo && e.name !== "AbortError") estado.textContent = fallo;
     } finally {
-      if (preparado === listo) {
-        acciones.forEach(b => { b.disabled = false; });
-        fotos.disabled = false;
-      }
+      ejecutando = false;
+      acciones.forEach(b => { b.disabled = !preparado; });
+      fotos.disabled = false;
     }
   };
   compartir.onclick = () => ejecutar(({datos}) => navigator.share(datos),"","No se pudo compartir. Puedes guardar el PNG.");
   copiar.onclick = () => ejecutar(({archivo}) => navigator.clipboard.write([new ClipboardItem({"image/png":archivo.datos})]),
     "Imagen copiada.","No se pudo copiar. Puedes guardar el PNG.");
   guardar.onclick = () => ejecutar(({archivo,descargar}) => descargar(archivo),"","No se pudo guardar el PNG.");
-  preparar();
+  actualizar();
 }
 function openDetail(id){
   const p = S.pedidos[id]; if (!p) return;

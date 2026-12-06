@@ -1903,6 +1903,7 @@ test("prepara y comparte un PNG privado bajo demanda en escritorio y móvil", {t
       openDetail("muestra");
     };
     window.retirarAcceso = () => { delete S.pedidos.muestra; };
+    window.editarMuestra = (nota, refrescar) => { pedido.nota = nota; if (refrescar) render(); };
     render();
   `);
   const carpeta = process.env.PEDIDOS_CAPTURAS_V37023;
@@ -1914,10 +1915,15 @@ test("prepara y comparte un PNG privado bajo demanda en escritorio y móvil", {t
       const movil = perfil === "movil";
       const page = await navegador.newPage({...opciones,reducedMotion:"reduce",serviceWorkers:"block"});
       await page.addInitScript(movil => {
-        window.evidencia = {textos:[],compartidos:[],copiados:[],cancelar:false,denegar:false};
+        window.evidencia = {textos:[],compartidos:[],copiados:[],ultimaLinea:null,cancelar:false,denegar:false};
         const escribir = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function(texto,...args) {
           if (this.font.includes("Plus Jakarta Sans")) window.evidencia.textos.push(String(texto));
+          if (texto === "Última línea visible." && this.canvas.height > 150) {
+            const escala = this.getTransform().d;
+            window.evidencia.ultimaLinea = {tamano:parseFloat(this.font.match(/([\d.]+)px/)[1]) * escala,
+              fondo:(args[1] + this.measureText(texto).actualBoundingBoxDescent) * escala,alto:this.canvas.height};
+          }
           return escribir.call(this,texto,...args);
         };
         Object.defineProperties(navigator,{
@@ -1998,6 +2004,22 @@ test("prepara y comparte un PNG privado bajo demanda en escritorio y móvil", {t
         await visible(modal.getByText("Imagen copiada.",{exact:true}));
         assert.deepEqual(await page.evaluate(() => window.evidencia.copiados),["image/png"]);
       }
+      const anterior = await vista.getAttribute("src");
+      await page.evaluate(() => window.editarMuestra("Nota actualizada durante la vista previa.",true));
+      await page.waitForFunction(src => {
+        const img = document.querySelector(".compartir-pedido img");
+        return img?.src && img.src !== src && !document.querySelector("#compartir-guardar").disabled;
+      },anterior);
+      assert.ok(await page.evaluate(() => window.evidencia.textos.includes("Nota actualizada durante la vista previa.")));
+      const fuenteActualizada = await vista.getAttribute("src");
+      await page.evaluate(() => {
+        window.editarMuestra("Última nota antes de guardar.",false);
+        document.querySelector("#compartir-guardar").click();
+      });
+      await page.waitForFunction(src => {
+        const img = document.querySelector(".compartir-pedido img");
+        return img?.src && img.src !== src && !document.querySelector("#compartir-guardar").disabled;
+      },fuenteActualizada);
       const [descarga] = await Promise.all([page.waitForEvent("download"),guardar.click()]);
       assert.equal(descarga.suggestedFilename(),"resumen-pedido-S-0023-compartible.png");
       const bytes = await readFile(await descarga.path());
@@ -2014,6 +2036,8 @@ test("prepara y comparte un PNG privado bajo demanda en escritorio y móvil", {t
       assert.ok(altoLargo > anchoLargo * 4 && altoLargo <= 8192);
       const largo = await page.evaluate(() => window.evidencia.textos);
       assert.ok(largo.includes("Última línea visible."));
+      const ultimaLinea = await page.evaluate(() => window.evidencia.ultimaLinea);
+      assert.ok(ultimaLinea.tamano >= 14 && ultimaLinea.fondo < ultimaLinea.alto,JSON.stringify(ultimaLinea));
       assert.ok(largo.some(t => t.includes("Pieza 100")));
       await page.evaluate(() => window.retirarAcceso());
       await guardar.click();
