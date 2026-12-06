@@ -3,7 +3,7 @@
 - Actualización del 6 de diciembre de 2026.
 - Repositorio `kdnaskrlos/Pedidos-Personalizados`. Referencia oficial indicada para esta revisión **v3.70.12**, commit `993c844f367ab74321b251d9542ba0e40720d415`, caché `pedidos-v198`. [Restauración](restauracion-v3.70.12.md)
 - Base en `main` **v3.70.24** en `d51770e`. Compartir captura el cuerpo del detalle y permite abrir la hoja nativa en móvil compatible. [PR #34](https://github.com/kdnaskrlos/Pedidos-Personalizados/pull/34)
-- Candidata **v3.70.25** en `fix/v3.70.25-alineacion-cabecera`. Corrige la alineación del título, estado y botones del detalle en escritorio y móvil. Mantiene la captura PNG. Pendiente de validación y autorización de publicación. [Bitácora](BITACORA.md)
+- Candidata **v3.70.25** en `fix/v3.70.25-alineacion-cabecera`. Corrige la alineación del título, estado y botones del detalle en escritorio y móvil. En escritorio copia el PNG directamente y confirma con un check verde; móvil conserva Compartir. Mantiene la captura PNG. Pendiente de validación y autorización de publicación. [Bitácora](BITACORA.md)
 - En la comparación controlada, la reapertura fue entre 64 % y 75 % más rápida en PC y entre 65 % y 68 % en el perfil móvil. Las mediciones usan Chromium y datos ficticios. [Resultados completos](rendimiento-v3.70.13.md#mediciones)
 - Avisar y Recordar respetan la plantilla configurada; solo incluyen detalle, saldo o total cuando se solicita mediante su variable. No se cambian cálculos, Firebase ni notificaciones.
 
