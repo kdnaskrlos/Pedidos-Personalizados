@@ -2,7 +2,7 @@
 // La cola de pedidos usa IndexedDB y las lecturas guardadas usan la caché de Firebase.
 // Shell v3.70.19, papelera primero en el detalle. La instalación refresca index.html en la caché existente.
 importScripts("./notificaciones-almacen.js");
-const CACHE = "pedidos-v198"; // El shell de v3.70.24 incluye la captura del detalle y la cabecera revisada.
+const CACHE = "pedidos-v198"; // El shell de v3.70.25 corrige la alineación de la cabecera.
 const LIBS = "libs-v1"; // Firebase y la fuente: archivos con versión fija, se guardan una vez
 const SHELL = ["./", "./index.html", "./config.js", "./pagos.mjs", "./calendario.mjs", "./notas.mjs", "./notificaciones.mjs", "./notificaciones-almacen.js", "./notificaciones-historial.mjs", "./notificaciones-ui.mjs", "./push-config.mjs", "./pedido-export.mjs", "./captura-pedido.mjs", "./tallas-resumen.mjs", "./heic.mjs", "./heic-worker.mjs", "./vendor/libheif-bundle.mjs", "./whatsapp.mjs", "./pedidos-sync.mjs", "./cola-local.mjs", "./manifest.webmanifest", "./icono-192.png", "./icono-512.png", "./icono-maskable-512.png", "./apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:"reload"})))).then(() => self.skipWaiting())); });
